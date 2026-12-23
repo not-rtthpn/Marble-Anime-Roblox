@@ -4,6 +4,7 @@
 
 ## [Unreleased] — 2026-12-23
 ### Added
+- **Lobby ศาลาไม้ Classic Stud 2 ชั้น (NDS-style spectator lobby):** `LobbyTowerService.luau` + วงจร Avatar↔ลูกแก้วใน `RoundManager`, กล้องเดินเล่น/ส่องมุมใกล้ใน `MarbleClient`, `LobbyIntermissionDuration=6`. ตรวจ Playtest: เกิดบนศาลา, ขึ้นบันได, เปลี่ยนลายที่แท่น (ลูกแก้วตรงลาย), ลงสนามถอด Avatar, ลูกแก้วแตก→กลับศาลา, ศาลาไม่หายตอนสลับแมพ (waypoints: `ClassicStudThaiSalaLobby`, `PolishSalaPedestalAndBoardSpacing`)
 - **PrimarySchoolyard Map & SchoolBallService (ซิงก์จาก Studio ลง `src/`):**
   - ซิงก์แมพที่ 3 `PrimarySchoolyard` (`ลานโรงเรียนประถม`) และ `src/server/SchoolBallService.luau` จาก Studio เข้า `src/` แบบ 1:1
 - **Documentation for collaboration & AI memory:**
@@ -37,6 +38,7 @@
 - ระบบหัวใจ 3 ดวง + `StudHeart` ไร้กรอบ + animation ลูกแก้วแตก (`Shatter`)
 
 ### Not Yet Verified / Known Risks
+- **Sala close-up spectate (`V` / ◀ ▶):** เขียนแล้วแต่ยังไม่ได้จับภาพกล้องมุมใกล้ในแมตช์สด; ยังไม่ได้เทสหลายคนบนศาลาพร้อมกัน และ UI บนมือถือ
 - **Sala close-up spectate (V / ◀ ▶):** ตรรกะเขียนแล้วแต่ยังไม่ได้จับภาพกล้องมุมใกล้ในแมตช์สดกับผู้เล่นจริง; ยังไม่ได้เทสหลายคนบนศาลาพร้อมกัน, ปุ่ม/ป้ายบนมือถือ
 - **Mobile narrow screen:** ยังไม่ได้ตรวจ layout ของ `SkillButton` / `CurveDirectionButton` / `MarbleStyleBar` บนจอแคบ (เช่น iPhone SE)
 - **Real 2–6 player multi-client:** ยังไม่ได้ทดสอบคนจริงพร้อมกัน (`VoidVortex` ดูดหลายคน, ตกหลุมพร้อมกันหลายคน, ลำดับ `GoldenAegis` + `Parry`)
