@@ -7,7 +7,7 @@
 ## อ่านอะไรก่อน (Onboarding)
 | ไฟล์ | ไว้ทำอะไร |
 | :--- | :--- |
-| [AGENTS.md](./AGENTS.md) | กติกาเกม, สไตล์ภาพ, แผนผัง 15 สคริปต์, RemoteEvents, สกิล 5 ลาย, keybinds, และข้อควรระวัง |
+| [AGENTS.md](./AGENTS.md) | กติกาเกม, สไตล์ภาพ, แผนผัง 17 สคริปต์, RemoteEvents, สกิล 5 ลาย, keybinds, และข้อควรระวัง |
 | [CHANGELOG.md](./CHANGELOG.md) | บันทึกสิ่งที่ทำเสร็จแล้ว, บั๊กที่แก้แล้ว, และรายการที่ยังไม่ได้เทสจริง |
 | [default.project.json](./default.project.json) | การแมปโฟลเดอร์ Rojo เข้า Roblox Studio |
 | [wally.toml](./wally.toml) | Dependencies (`ZonePlus`, `Trove`) |
@@ -22,8 +22,8 @@
 
 ## โครงสร้างโปรเจกต์
 - `src/shared/` — `ArenaConfig`, `MapRegistry`, `SkillModels`, `StudHeart`, `StudFlickHands`
-- `src/server/` — `ArenaBootstrap.server.luau`, `RoundManager`, `MarblePhysicsService`, `ArenaGridManager`, `MapManager`, `PortalService`, `TempleDogService`
-- `src/client/` — `MarbleClient.client.luau`, `MarbleVFXController`, `FightIntroController`
+- `src/server/` — `ArenaBootstrap.server.luau`, `RoundManager`, `MarblePhysicsService`, `ArenaGridManager`, `MapManager`, `PortalService`, `SchoolBallService`, `TempleDogService`
+- `src/client/` — `MarbleClient.client.luau`, `LobbyController`, `MarbleVFXController`, `FightIntroController`
 - `assets/` — ไฟล์ต้นแบบ 3D Sculta (`.sculta`, `.glb`, `.obj`, preview `.png`, `.svg`) และ `assets/skills/`
 
 ## วิธีทำงานร่วมกัน (Rojo + Git)

@@ -73,7 +73,7 @@ local function ensureGui()
 	botBar.ZIndex = 1
 	botBar.Parent = gui
 
-	-- Classic Mortal Kombat style Top Arcade Header (cleared below Roblox CoreGui top bar)
+	-- Classic Mortal Kombat style Top Arcade Header
 	local header = Instance.new("Frame")
 	header.Name = "ArcadeHeader"
 	header.AnchorPoint = Vector2.new(0.5, 0)
@@ -256,7 +256,6 @@ local function makeLimb(parent: Instance, name: string, size: Vector3, color: Co
 	return p
 end
 
--- Instant Classic Stud blocky fighter rig (used for bots and as instant placeholder before real avatar loads)
 local function buildBlockyRig(name: string, accentColor: Color3): Model
 	local model = Instance.new("Model")
 	model.Name = name
@@ -279,11 +278,7 @@ local function buildBlockyRig(name: string, accentColor: Color3): Model
 	local rArm = makeLimb(model, "RightArm", Vector3.new(1, 2, 1), skin)
 	local lLeg = makeLimb(model, "LeftLeg", Vector3.new(1, 2, 1), pants)
 	local rLeg = makeLimb(model, "RightLeg", Vector3.new(1, 2, 1), pants)
-
-	-- Simple headband matching marble color
 	local band = makeLimb(model, "Headband", Vector3.new(1.32, 0.24, 1.32), accentColor)
-
-	-- Simple eyes on -Z face
 	local lEye = makeLimb(model, "EyeL", Vector3.new(0.18, 0.22, 0.08), Color3.fromRGB(20, 20, 24))
 	local rEye = makeLimb(model, "EyeR", Vector3.new(0.18, 0.22, 0.08), Color3.fromRGB(20, 20, 24))
 	lEye.TopSurface = Enum.SurfaceType.Smooth
@@ -294,8 +289,6 @@ local function buildBlockyRig(name: string, accentColor: Color3): Model
 	band.CFrame = hrp.CFrame * CFrame.new(0, 1.98, 0)
 	lEye.CFrame = hrp.CFrame * CFrame.new(-0.24, 1.68, -0.64)
 	rEye.CFrame = hrp.CFrame * CFrame.new(0.24, 1.68, -0.64)
-
-	-- Slight fighting guard pose (tighter, natural angle)
 	lArm.CFrame = hrp.CFrame * CFrame.new(-1.38, 0.12, -0.22) * CFrame.Angles(math.rad(22), math.rad(8), math.rad(-8))
 	rArm.CFrame = hrp.CFrame * CFrame.new(1.38, 0.06, -0.30) * CFrame.Angles(math.rad(32), math.rad(-8), math.rad(8))
 	lLeg.CFrame = hrp.CFrame * CFrame.new(-0.55, -2.0, 0.22) * CFrame.Angles(math.rad(-10), 0, 0)
@@ -327,7 +320,6 @@ local function prepareRealAvatar(model: Model, targetBaseCF: CFrame)
 		end
 	end
 
-	-- Apply subtle combat guard via Motor6D C0 offsets if present (R15 or R6)
 	local function rotateJoint(name: string, ang: CFrame)
 		local j = model:FindFirstChild(name, true)
 		if j and j:IsA("Motor6D") then
@@ -344,7 +336,6 @@ local function prepareRealAvatar(model: Model, targetBaseCF: CFrame)
 		rotateJoint("Left Shoulder", CFrame.Angles(0, 0, math.rad(-32)))
 	end
 
-	-- Place bottom of bounding box cleanly on floor Y of targetBaseCF
 	model:PivotTo(targetBaseCF)
 	local bboxCF, bboxSize = model:GetBoundingBox()
 	local footY = bboxCF.Position.Y - bboxSize.Y * 0.5
@@ -384,12 +375,20 @@ local function buildStaggeredRightSlots(count: number): { Vector3 }
 			Vector3.new(7.1, 0, -1.5),
 			Vector3.new(9.6, 0, -4.1),
 		}
-	else
+	elseif count == 4 then
 		return {
 			Vector3.new(3.8, 0, 1.4),
 			Vector3.new(6.0, 0, -0.5),
 			Vector3.new(8.2, 0, -2.5),
 			Vector3.new(10.3, 0, -4.5),
+		}
+	else
+		return {
+			Vector3.new(3.6, 0, 1.6),
+			Vector3.new(5.6, 0, -0.1),
+			Vector3.new(7.6, 0, -1.8),
+			Vector3.new(9.5, 0, -3.5),
+			Vector3.new(11.4, 0, -5.2),
 		}
 	end
 end
@@ -428,7 +427,6 @@ local function spawnFighterAt(entry, localOffset: Vector3, faceLeft: boolean, id
 	}
 	table.insert(fighterEntries, fighterRec)
 
-	-- Upgrade placeholder seamlessly to real player avatar if human userId > 0
 	if entry.userId and entry.userId > 0 then
 		local myRound = activeRound
 		local myFolder = rigFolder
@@ -474,7 +472,7 @@ function FightIntroController.Start(state, gongAudioPlayer: AudioPlayer?)
 	gongPlayed = false
 	gongPlayer = gongAudioPlayer
 
-	local map = Workspace:FindFirstChild("Map_ThaiMarble_MVP")
+	local map = Workspace:FindFirstChild("ActiveMap") or Workspace:FindFirstChild("Map_ThaiMarble_MVP")
 	local refPart = map and map:FindFirstChild("Intro_Stage")
 	if refPart and refPart:IsA("BasePart") then
 		stageCF = refPart.CFrame
@@ -482,7 +480,6 @@ function FightIntroController.Start(state, gongAudioPlayer: AudioPlayer?)
 		stageCF = CFrame.new(0, 0, 2)
 	end
 
-	-- Pick left fighter (self, or #1 if spectating) and line up ALL others on the right
 	local board = state.scoreboard or {}
 	local myKey = tostring(localPlayer.UserId)
 	local leftEntry = nil
@@ -502,7 +499,6 @@ function FightIntroController.Start(state, gongAudioPlayer: AudioPlayer?)
 		end
 	end
 
-	-- Update Arcade UI text
 	local leftWins = leftEntry and (leftEntry.wins or 0) or 0
 	local rightTop = rightEntries[1]
 	local rightWins = rightTop and (rightTop.wins or 0) or 0
@@ -574,7 +570,6 @@ function FightIntroController.Update(dt: number): (CFrame?, number?)
 		uiRefs.botBar.Size = UDim2.new(1, 0, 0, barHeight)
 	end
 
-	-- Callout timings (ROUND X -> FIGHT!)
 	local roundStartT = isFirstRound and 0.45 or 0.12
 	local fightStartT = isFirstRound and 0.64 or 0.46
 	local fightEndT = isFirstRound and 0.88 or 0.88
@@ -609,7 +604,6 @@ function FightIntroController.Update(dt: number): (CFrame?, number?)
 		uiRefs.callout.Visible = false
 	end
 
-	-- Subtle breathing bob & floating marble orbs
 	for _, f in fighterEntries do
 		local bob = math.sin(elapsed * 3.2 + f.phase) * 0.08
 		if f.model and f.model.Parent then
@@ -620,7 +614,6 @@ function FightIntroController.Update(dt: number): (CFrame?, number?)
 		end
 	end
 
-	-- 2.5D side-view camera push-in framing arena background behind fighters
 	local pushEase = 1 - (1 - t) ^ 2
 	local extraBack = (#fighterEntries >= 4) and 1.2 or 0
 	local camLocalPos = Vector3.new(0.4, 4.5 - pushEase * 0.35, 16.5 + extraBack - pushEase * 2.1) + shake

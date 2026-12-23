@@ -4,6 +4,11 @@
 
 ## [Unreleased] — 2026-12-23
 ### Added
+- **3D Showcase Lobby Screen (`LobbyController.luau` + `LobbyAction` remote):**
+  - เพิ่มหน้า Lobby เต็มรูปแบบ: กล้องโคจรรอบ `ActiveMap`, รายชื่อผู้เล่นในห้อง 6 ช่อง (`พร้อม` / `เลือกของ` / `ชนะสะสม`), พรีวิว 3D `ViewportFrame` โชว์ลูกแก้ว Glass + สกิล Classic Stud บนแท่น Stud ครบ 5 ลาย, ป๊อปอัป `? กติกา` ปรับข้อความตาม `UserInputService.PreferredInput`, ปุ่ม `พร้อมเล่น! [R]` + countdown กันคน AFK (`15s` / `5s` / `2.5s`), และปุ่ม `🤖 ซ้อมกับบอท`
+  - ตรวจ Playtest ใน Studio (`0` console errors, ซ่อน HUD ระหว่างเล่นสะอาด, เปลี่ยนลาย 1–5 ตรงกับลูกแก้วและสกิลตอนเริ่มรอบจริง) — waypoints: `LobbyScreen3DShowcase`, `LobbyScreenFixForwardRef`
+- **PrimarySchoolyard Map & SchoolBallService (ซิงก์จาก Studio ลง `src/`):**
+  - ซิงก์แมพที่ 3 `PrimarySchoolyard` (`ลานโรงเรียนประถม`) และ `src/server/SchoolBallService.luau` จาก Studio เข้า `src/` แบบ 1:1
 - **Documentation for collaboration & AI memory:**
   - เพิ่ม `AGENTS.md` สรุปกติกา, สไตล์ Stud/Glass, โครงสร้าง 15 ไฟล์, RemoteEvents, สกิล 5 ลาย, keybinds, และ gotchas
   - เพิ่ม `CHANGELOG.md` (ไฟล์นี้)

@@ -10,6 +10,7 @@ local MapManager = require(script.Parent:WaitForChild("MapManager"))
 local MarblePhysicsService = require(script.Parent:WaitForChild("MarblePhysicsService"))
 local TempleDogService = require(script.Parent:WaitForChild("TempleDogService"))
 local PortalService = require(script.Parent:WaitForChild("PortalService"))
+local SchoolBallService = require(script.Parent:WaitForChild("SchoolBallService"))
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local RequestFlick = Remotes:WaitForChild("RequestFlick")
@@ -22,6 +23,7 @@ local RequestStudioSolo = Remotes:WaitForChild("RequestStudioSolo")
 local RequestParry = Remotes:WaitForChild("RequestParry")
 local RequestFeint = Remotes:WaitForChild("RequestFeint")
 local ActivateSkill = Remotes:WaitForChild("ActivateSkill")
+local LobbyAction = Remotes:WaitForChild("LobbyAction")
 
 local RoundManager = {}
 RoundManager._running = false
@@ -50,6 +52,8 @@ RoundManager._lastMessage = ""
 RoundManager._rng = Random.new()
 RoundManager._mapVotes = {} -- [userIdStr] = mapId
 RoundManager._studioSoloEnabled = false
+RoundManager._practiceBotsRequested = false
+RoundManager._lobbyReadyByKey = {} -- [userIdStr] = boolean
 RoundManager._parryActiveUntil = {} -- [key] = os.clock() end
 RoundManager._parryCooldownUntil = {} -- [key] = os.clock() end
 RoundManager._parrySeq = {} -- [key] = int token
@@ -175,6 +179,49 @@ local function buildStateSnapshot()
 
 	local mapInfo = MapManager.GetActiveMapInfo()
 	local active = RoundManager._activeParticipant
+
+	local lobbyPlayers = {}
+	local allPlrs = Players:GetPlayers()
+	table.sort(allPlrs, function(a, b)
+		return a.UserId < b.UserId
+	end)
+	local readyLoadedCount = 0
+	local loadedCount = 0
+	for idx, plr in allPlrs do
+		local k = tostring(plr.UserId)
+		local prefIdx = RoundManager._preferredStyleByKey[k]
+		local styleIdx = (type(prefIdx) == "number" and prefIdx >= 1 and prefIdx <= 5) and prefIdx or (((idx - 1) % 5) + 1)
+		local st = ArenaConfig.MarbleStyles[styleIdx] or ArenaConfig.MarbleStyles[1]
+		local sk = getSkillConfigForStyle(st)
+		local isReady = (RoundManager._lobbyReadyByKey[k] == true)
+		local isLoaded = (RoundManager._readyPlayers[plr] == true)
+		if isLoaded then
+			loadedCount += 1
+			if isReady then
+				readyLoadedCount += 1
+			end
+		end
+		table.insert(lobbyPlayers, {
+			key = k,
+			userId = plr.UserId,
+			name = plr.DisplayName,
+			styleIdx = styleIdx,
+			styleName = st.name,
+			skillId = sk and sk.id or "CrimsonDrive",
+			skillThName = sk and sk.thName or "คริมสันไดรฟ์",
+			color = { st.primary.R, st.primary.G, st.primary.B },
+			wins = RoundManager._winsByKey[k] or 0,
+			ready = isReady,
+			loaded = isLoaded,
+		})
+	end
+	local lobbyReadyCopy = {}
+	for k, v in RoundManager._lobbyReadyByKey do
+		if v then
+			lobbyReadyCopy[k] = true
+		end
+	end
+
 	return {
 		round = RoundManager._roundNumber,
 		phase = RoundManager._phase,
@@ -194,9 +241,12 @@ local function buildStateSnapshot()
 		parryActiveLeft = parryActLeft,
 		feintCooldownLeft = feintCdLeft,
 		preferredStyles = prefCopy,
+		lobbyPlayers = lobbyPlayers,
+		lobbyReadyByKey = lobbyReadyCopy,
+		canPracticeBots = (loadedCount <= 1) or RunService:IsStudio(),
 		minPlayers = ArenaConfig.MinPlayersToStart or 2,
 		maxPlayers = ArenaConfig.MaxPlayersPerMatch or 6,
-		readyCount = 0,
+		readyCount = readyLoadedCount,
 		introDuration = RoundManager._introDuration,
 		holeCenter = ArenaGridManager.GetHoleCenter(),
 		lagSubmitted = lagSubmittedCopy,
@@ -230,6 +280,11 @@ local function markPlayerReady(player: Player)
 	if not player or not player.Parent then return end
 	setReplicationFocus(player, nil)
 	RoundManager._readyPlayers[player] = true
+	if RoundManager._phase == "Lobby" then
+		broadcastState()
+	else
+		GameStateUpdate:FireClient(player, buildStateSnapshot())
+	end
 end
 
 local function watchPlayerPresence(player: Player)
@@ -337,7 +392,7 @@ local function setupParticipants()
 		RoundManager._rotationOffset = 0
 	end
 
-	if #RoundManager._participants == 1 and RunService:IsStudio() and RoundManager._studioSoloEnabled then
+	if #RoundManager._participants == 1 and (RoundManager._practiceBotsRequested or (RunService:IsStudio() and RoundManager._studioSoloEnabled)) then
 		local botStyleCursor = 1
 		for b = 1, 2 do
 			local slot = b + 1
@@ -734,12 +789,16 @@ function RoundManager.Start()
 		RoundManager._readyPlayers[plr] = nil
 		local key = tostring(plr.UserId)
 		RoundManager._mapVotes[key] = nil
+		RoundManager._lobbyReadyByKey[key] = nil
 		local p = RoundManager._participantsByKey[key]
 		if p then
 			p.left = true
 			if p.marble then
 				MarblePhysicsService.RemoveMarble(p.marble)
 			end
+		end
+		if RoundManager._phase == "Lobby" then
+			broadcastState()
 		end
 	end)
 
@@ -754,6 +813,25 @@ function RoundManager.Start()
 	RequestStudioSolo.OnServerEvent:Connect(function(_player: Player)
 		if not RunService:IsStudio() then return end
 		RoundManager._studioSoloEnabled = true
+		RoundManager._practiceBotsRequested = true
+	end)
+
+	LobbyAction.OnServerEvent:Connect(function(player: Player, action: any)
+		if RoundManager._phase ~= "Lobby" then return end
+		if type(action) ~= "string" then return end
+		local key = tostring(player.UserId)
+		if action == "ToggleReady" then
+			RoundManager._lobbyReadyByKey[key] = not (RoundManager._lobbyReadyByKey[key] == true)
+			broadcastState()
+		elseif action == "StartPracticeBots" then
+			if #getReadyPlayerList() <= 1 or RunService:IsStudio() then
+				RoundManager._practiceBotsRequested = true
+				if RunService:IsStudio() then
+					RoundManager._studioSoloEnabled = true
+				end
+				broadcastState()
+			end
+		end
 	end)
 
 	RequestParry.OnServerEvent:Connect(function(player: Player)
@@ -959,6 +1037,7 @@ function RoundManager.Start()
 	local bootMap, bootInfo = MapManager.LoadMap(MapRegistry.GetDefaultId())
 	TempleDogService.OnMapLoaded(bootMap, bootInfo)
 	PortalService.OnMapLoaded(bootMap, bootInfo)
+	SchoolBallService.OnMapLoaded(bootMap, bootInfo)
 
 	UpdateAimPose.OnServerEvent:Connect(function(player: Player, dirX: any, dirY: any, dirZ: any)
 		if not isFiniteNumber(dirX) or not isFiniteNumber(dirY) or not isFiniteNumber(dirZ) then return end
@@ -1026,7 +1105,7 @@ function RoundManager.Start()
 		if ready >= minP then
 			return true
 		end
-		if RunService:IsStudio() and RoundManager._studioSoloEnabled and ready >= 1 then
+		if (RoundManager._practiceBotsRequested or (RunService:IsStudio() and RoundManager._studioSoloEnabled)) and ready >= 1 then
 			return true
 		end
 		return false
@@ -1060,20 +1139,71 @@ function RoundManager.Start()
 	end
 
 	while true do
-		if not hasEnoughPlayers() then
-			RoundManager._phase = "Lobby"
-			local minP = ArenaConfig.MinPlayersToStart or 2
-			local readyCount = #getReadyPlayerList()
-			RoundManager._lastMessage = string.format("รอผู้เล่นเข้าลาน... (%d/%d คน • รองรับสูงสุด %d คน)", readyCount, minP, ArenaConfig.MaxPlayersPerMatch or 6)
-			broadcastState()
-			while not hasEnoughPlayers() do
-				task.wait(0.25)
-				local curReady = #getReadyPlayerList()
-				if curReady ~= readyCount then
-					readyCount = curReady
-					RoundManager._lastMessage = string.format("รอผู้เล่นเข้าลาน... (%d/%d คน • รองรับสูงสุด %d คน)", readyCount, minP, ArenaConfig.MaxPlayersPerMatch or 6)
-					broadcastState()
+		table.clear(RoundManager._lobbyReadyByKey)
+		RoundManager._practiceBotsRequested = false
+		RoundManager._studioSoloEnabled = false
+		RoundManager._participants = {}
+		RoundManager._participantsByKey = {}
+		RoundManager._activeParticipant = nil
+		MarblePhysicsService.ResetRound()
+
+		RoundManager._phase = "Lobby"
+		local minP = ArenaConfig.MinPlayersToStart or 2
+		local maxP = ArenaConfig.MaxPlayersPerMatch or 6
+		local fastDur = ArenaConfig.LobbyAllReadyDuration or 2.5
+		local readyDur = ArenaConfig.LobbyCountdownDuration or 5.0
+		local autoDur = ArenaConfig.LobbyAutoStartDuration or 15.0
+		local countdownLeft: number? = nil
+		local lobbyBroadcastAcc = 0.25
+
+		while true do
+			local connected = getReadyPlayerList()
+			local count = #connected
+			if (RoundManager._practiceBotsRequested or (RunService:IsStudio() and RoundManager._studioSoloEnabled)) and count >= 1 then
+				RoundManager._timeLeft = 0
+				break
+			end
+
+			local readyPressed = 0
+			for _, plr in connected do
+				if RoundManager._lobbyReadyByKey[tostring(plr.UserId)] then
+					readyPressed += 1
 				end
+			end
+
+			if count < minP then
+				countdownLeft = nil
+				RoundManager._timeLeft = 0
+				RoundManager._lastMessage = string.format("รอผู้เล่นเข้าห้อง... (%d/%d คน • สูงสุด %d คน)", count, minP, maxP)
+			else
+				local capDur = autoDur
+				local statusPrefix = string.format("เลือกลูกแก้วแล้วกดพร้อม! (%d/%d พร้อม)", readyPressed, count)
+				if readyPressed >= count then
+					capDur = fastDur
+					statusPrefix = "ทุกคนพร้อมแล้ว! เตรียมโหวตแมพ"
+				elseif readyPressed >= minP then
+					capDur = readyDur
+					statusPrefix = string.format("พร้อมครบเกณฑ์ (%d/%d)! กำลังจะเริ่ม", readyPressed, count)
+				end
+
+				if countdownLeft == nil or countdownLeft > capDur then
+					countdownLeft = capDur
+				end
+				RoundManager._timeLeft = math.max(0, countdownLeft)
+				RoundManager._lastMessage = statusPrefix
+				if countdownLeft <= 0 then
+					break
+				end
+			end
+
+			if lobbyBroadcastAcc >= 0.25 then
+				lobbyBroadcastAcc = 0
+				broadcastState()
+			end
+			local dt = task.wait(0.1)
+			lobbyBroadcastAcc += dt
+			if countdownLeft ~= nil then
+				countdownLeft = math.max(0, countdownLeft - dt)
 			end
 		end
 
@@ -1120,6 +1250,7 @@ function RoundManager.Start()
 		local loadedMap, loadedInfo = MapManager.LoadMap(chosenMapId)
 		TempleDogService.OnMapLoaded(loadedMap, loadedInfo)
 		PortalService.OnMapLoaded(loadedMap, loadedInfo)
+		SchoolBallService.OnMapLoaded(loadedMap, loadedInfo)
 		for _, plr in Players:GetPlayers() do
 			setReplicationFocus(plr, nil)
 		end

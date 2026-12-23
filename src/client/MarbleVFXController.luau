@@ -461,7 +461,6 @@ function MarbleVFXController.PlaySkillVFX(pos: Vector3, payload: any)
 			for i = 0, 2 do
 				task.delay(i * 0.05, function()
 					local ringPos = pos + dir * (0.8 + i * 1.6)
-					-- Cylinder local X is axis -> align local X along dir
 					local ringCF = CFrame.lookAt(ringPos, ringPos + dir) * CFrame.Angles(0, math.rad(90), 0)
 					local col = (i == 0) and Color3.new(1, 1, 1) or Color3.fromRGB(255, 68, 56)
 					spawnShockwave(ringPos, col, 0.9, 3.8 + i * 0.5, 0.24, ringCF)
@@ -507,7 +506,6 @@ function MarbleVFXController.PlaySkillVFX(pos: Vector3, payload: any)
 		spawnShockwave(pos, Color3.fromRGB(24, 198, 255), 0.8, 4.0, 0.25)
 		spawnGlintBurst(pos, Color3.new(1, 1, 1), Color3.fromRGB(16, 168, 255), 12)
 
-		-- Follow marble for 0.85s spawning classic Stud seafoam droplets along the curved wake
 		if ownerKey ~= "" then
 			local elapsed = 0
 			local emitAcc = 0
@@ -580,7 +578,6 @@ function MarbleVFXController.PlaySkillVFX(pos: Vector3, payload: any)
 		end
 
 	elseif skillId == "JadeBrake" then
-		-- Slam 3D Stud Jade Anchor seal onto floor + contracting emerald lock ring
 		local floorCF = CFrame.new(pos.X, 0.03, pos.Z)
 		spawnTemporarySkillModel("JadeBrake", floorCF, 0.96, 0.72, 1, true)
 		spawnShockwave(Vector3.new(pos.X, 0.08, pos.Z), Color3.fromRGB(80, 255, 156), 4.4, 1.0, 0.22)
@@ -589,7 +586,6 @@ function MarbleVFXController.PlaySkillVFX(pos: Vector3, payload: any)
 		startShake(0.22, 0.15)
 
 	elseif skillId == "VoidVortex" then
-		-- Spinning 3D Stud Void Core + 3 imploding dark-violet rings + gravity tether beams
 		spawnTemporarySkillModel("VoidVortex", CFrame.new(pos.X, math.max(0.55, pos.Y), pos.Z), 1.05, 0.75, 1, false)
 		for i = 0, 2 do
 			task.delay(i * 0.06, function()
