@@ -7,7 +7,7 @@ if not remotes then
 	remotes.Name = "Remotes"
 	remotes.Parent = ReplicatedStorage
 end
-for _, remoteName in { "RequestFlick", "UpdateAimPose", "GameStateUpdate", "MarbleSFX", "MarbleVFX", "VoteMap", "RequestStudioSolo", "RequestParry", "RequestFeint", "ActivateSkill", "LobbyAction" } do
+for _, remoteName in { "RequestFlick", "UpdateAimPose", "GameStateUpdate", "MarbleSFX", "MarbleVFX", "VoteMap", "RequestStudioSolo", "RequestParry", "RequestFeint", "ActivateSkill" } do
 	if not remotes:FindFirstChild(remoteName) then
 		local r = Instance.new("RemoteEvent")
 		r.Name = remoteName

@@ -24,7 +24,6 @@ local StudHeart = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild(
 local SkillModels = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SkillModels"))
 local FightIntroController = require(script.Parent:WaitForChild("FightIntroController"))
 local MarbleVFXController = require(script.Parent:WaitForChild("MarbleVFXController"))
-local LobbyController = require(script.Parent:WaitForChild("LobbyController"))
 
 pcall(function()
 	SoundService.DefaultListenerLocation = Enum.ListenerLocation.Camera
@@ -753,20 +752,6 @@ studioSoloBtn.Activated:Connect(function()
 	end
 end)
 
-LobbyController.Init(screenGui, {
-	onPlayClickSfx = function()
-		local ap = clinkLightPool[1]
-		if ap then
-			pcall(function()
-				ap.Volume = 0.42
-				ap.PlaybackSpeed = 1.18
-				ap.TimePosition = 0
-				ap:Play()
-			end)
-		end
-	end,
-})
-
 local aimFolder = Instance.new("Folder")
 aimFolder.Name = "ClientAimVisuals"
 aimFolder.Parent = Workspace
@@ -1342,11 +1327,7 @@ curveDirBtn.Activated:Connect(flipSkillCurve)
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then return end
 	if input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonA or input.KeyCode == Enum.KeyCode.ButtonR2 then
-		if state.phase == "Lobby" and input.KeyCode == Enum.KeyCode.ButtonA then
-			LobbyController.ToggleReadyShortcut()
-		else
-			beginCharge()
-		end
+		beginCharge()
 	elseif input.KeyCode == Enum.KeyCode.A or input.KeyCode == Enum.KeyCode.Left then
 		keyTurnLeft = true
 	elseif input.KeyCode == Enum.KeyCode.D or input.KeyCode == Enum.KeyCode.Right then
@@ -1365,11 +1346,7 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 			triggerParry()
 		end
 	elseif input.KeyCode == Enum.KeyCode.R then
-		if state.phase == "Lobby" then
-			LobbyController.ToggleReadyShortcut()
-		else
-			triggerSkill()
-		end
+		triggerSkill()
 	elseif input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonY then
 		flipSkillCurve()
 	elseif input.KeyCode == Enum.KeyCode.F then
@@ -1612,7 +1589,7 @@ local function updateMapVoteUI()
 	end
 end
 
-local function applySnapshot(snapshot)
+GameStateUpdate.OnClientEvent:Connect(function(snapshot)
 	state = snapshot
 	lastSnapshotClock = os.clock()
 
@@ -1643,19 +1620,17 @@ local function applySnapshot(snapshot)
 	timerBadge.Text = tostring(math.ceil(state.timeLeft))
 
 	local inIntro = (state.phase == "RoundStart") and (#(state.scoreboard or {}) > 0)
-	local inLobby = (state.phase == "Lobby")
-	local inLobbyOrVote = (inLobby or state.phase == "MapVote")
+	local inLobbyOrVote = (state.phase == "Lobby" or state.phase == "MapVote")
 	if inIntro then
 		FightIntroController.Start(state, sfxPlayers.FightGong)
 	else
 		FightIntroController.Stop()
 	end
 
-	LobbyController.ApplyState(state, myKey)
-	statusFrame.Visible = (not inIntro) and (not inLobby)
+	statusFrame.Visible = not inIntro
 	boardFrame.Visible = (not inIntro) and (not inLobbyOrVote)
 	overviewBtn.Visible = (not inIntro) and (not inLobbyOrVote)
-	studioSoloBtn.Visible = false
+	studioSoloBtn.Visible = RunService:IsStudio() and (state.phase == "Lobby")
 	updateMapVoteUI()
 
 	local myEntry = nil
@@ -1708,7 +1683,7 @@ local function applySnapshot(snapshot)
 	parryButton.Visible = showParry
 	feintButton.Visible = showFeint
 	skillWidget.Visible = showSkill
-	styleBar.Visible = (not inIntro) and (not inLobby)
+	styleBar.Visible = not inIntro
 
 	-- Refresh active marble style dot & bound skill HUD model
 	local activeStyleIdx = (state.preferredStyles and state.preferredStyles[myKey]) or 1
@@ -1809,10 +1784,7 @@ local function applySnapshot(snapshot)
 	end
 
 	updateScoreboard(state.scoreboard or {})
-end
-
-GameStateUpdate.OnClientEvent:Connect(applySnapshot)
-applySnapshot(state)
+end)
 
 RunService.RenderStepped:Connect(function(dt: number)
 	if FightIntroController.IsActive() then
@@ -1834,7 +1806,6 @@ RunService.RenderStepped:Connect(function(dt: number)
 	end
 	local nowClock = os.clock()
 	local elapsedSinceSnap = nowClock - lastSnapshotClock
-	LobbyController.Step(dt, nowClock)
 
 	if parryBannerTimer > 0 then
 		parryBannerTimer = math.max(0, parryBannerTimer - dt)
@@ -1884,9 +1855,8 @@ RunService.RenderStepped:Connect(function(dt: number)
 			StudHeart.SetState(rig, true, i <= lastHudHearts, hudPulse)
 		end
 	end
-	local desiredFov = (state.phase == "Lobby") and 62 or 70
-	if math.abs(camera.FieldOfView - desiredFov) > 0.1 then
-		camera.FieldOfView = camera.FieldOfView + (desiredFov - camera.FieldOfView) * math.clamp(dt * 8.0, 0, 1)
+	if math.abs(camera.FieldOfView - 70) > 0.1 then
+		camera.FieldOfView = camera.FieldOfView + (70 - camera.FieldOfView) * math.clamp(dt * 8.0, 0, 1)
 	end
 
 	local shootable = canShootNow()
@@ -2159,9 +2129,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 
 	camera.CameraType = Enum.CameraType.Scriptable
 	local targetCF: CFrame
-	if state.phase == "Lobby" then
-		targetCF = LobbyController.GetCameraCFrame(nowClock, state.holeCenter)
-	elseif spectating or overviewMode or state.phase == "MapVote" or state.phase == "RoundStart" or state.phase == "RoundEnd" then
+	if spectating or overviewMode or state.phase == "Lobby" or state.phase == "MapVote" or state.phase == "RoundStart" or state.phase == "RoundEnd" then
 		targetCF = CFrame.lookAt(Vector3.new(0, 44, 34), Vector3.new(0, 0, -2))
 	elseif myMarble then
 		local flatDir = getFlatAimDirection()

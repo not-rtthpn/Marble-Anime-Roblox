@@ -20,17 +20,17 @@
 5. **Studio ↔ Rojo Sync:** ไฟล์ใน `src/` mirror ตรงกับ Roblox Studio 1:1 — **ห้าม** เขียนทับทั้งไฟล์จากเวอร์ชันเก่าโดยไม่เช็ก Studio ก่อน เพราะ Place บน Cloud เก็บ `ServerStorage/Maps`, `ServerStorage/MapPrefabs`, และ `ServerStorage/MapPrefabs/SkillModels` ที่ไม่ได้อยู่ใน Git
 6. **Clean Engineering:** แก้ให้น้อยและตรงจุดที่สุด (YAGNI), ใช้ของเดิม/API มาตรฐาน, อย่าลดการตรวจสอบฝั่งเซิร์ฟเวอร์, และตั้ง `ChangeHistoryService:SetWaypoint` ทุกครั้งหลังแก้ใน Studio `Edit` mode
 
-## 3. โครงสร้างไฟล์ (17 Luau Scripts)
+## 3. โครงสร้างไฟล์ (16 Luau Scripts)
 แมปตาม `default.project.json`:
 - `ReplicatedStorage/Shared` (`src/shared/`):
-  - `ArenaConfig.luau` — ค่าคงที่ฟิสิกส์/กริด/กติกา/เวลา Lobby, `MarbleStyles`, `MarbleSkills`, `SFXAssets`, `InnerHoleSlots`, `ComputeEffectivePitchRad()`
+  - `ArenaConfig.luau` — ค่าคงที่ฟิสิกส์/กริด/กติกา, `MarbleStyles`, `MarbleSkills`, `SFXAssets`, `InnerHoleSlots`, `ComputeEffectivePitchRad()`
   - `MapRegistry.luau` — รายชื่อแมพ (`ThaiTempleYard` + `TempleDog`, `PrimarySchoolyard` + `SchoolBall`, `ClassicTempleMVP` + `CornerPortals`) และ preset Lighting
   - `SkillModels.luau` — ตัวสร้าง/ปรับรายละเอียด 3D Stud skill models (`detail` toggle)
   - `StudHeart.luau` — โมเดลหัวใจ Classic Stud แบบไร้กรอบ (Sculta)
   - `StudFlickHands.luau` — โมเดลมือดีดลูกแก้วไทย Classic Stud (Sculta)
 - `ServerScriptService/Server` (`src/server/`):
   - `ArenaBootstrap.server.luau` — สร้าง `ReplicatedStorage/Remotes`, ปิด `CharacterAutoLoads`, init services, เริ่ม `RoundManager.Start`
-  - `RoundManager.luau` — State machine ของรอบ (`Lobby` → `MapVote` → `RoundStart` → `LagPhase` → `PlayerTurn`), ระบบ Ready/countdown กัน AFK, โหมดซ้อมกับบอท, Hunter/Hearts, สกิล, Parry/Feint
+  - `RoundManager.luau` — State machine ของรอบ, โหวตแมพ, Lag phase, Turn, Hunter/Hearts, สกิล, Parry/Feint, studio solo bots
   - `MarblePhysicsService.luau` — ฟิสิกส์ลูกแก้วฝั่งเซิร์ฟเวอร์ (`NetworkOwner = nil`), Y-clamp กันสะดุดรอยต่อ, `IsMarbleInHole()`, จัดการแรงดีด/โค้ง/เบรก/ดูด
   - `ArenaGridManager.luau` — สลับ `Tile_Hole` ใน Inner 3×3 (`X, Z ∈ {-12, 0, 12}`), ย้าย Tile ที่พักไว้ `ServerStorage.ActiveMapParkedTiles`
   - `MapManager.luau` — โหลด/สลับแมพเป็น `Workspace.ActiveMap` (fallback `Map_ThaiMarble_MVP`) และปรับ Lighting
@@ -38,15 +38,14 @@
   - `SchoolBallService.luau` — ลูกบอลพลาสติกกลิ้งผ่านสนามบนแมพ `PrimarySchoolyard`
   - `TempleDogService.luau` — หมาวัดนอนขวางสนามบนแมพ `ThaiTempleYard` (`TempleDogCooldown = 60`)
 - `StarterPlayer/StarterPlayerScripts` (`src/client/`):
-  - `MarbleClient.client.luau` — กล้องระหว่างเล่น, HUD, หลอดแรงแนวตั้ง, เส้นเล็งประ/โค้ง, ปุ่มสกิล (`ViewportFrame`), `MarbleStyleBar`, input มือถือ/คีย์บอร์ด
-  - `LobbyController.luau` — หน้า Lobby (responsive `UIScale`, รายชื่อผู้เล่น 6 ช่อง, พรีวิว 3D ลูกแก้ว+สกิล Stud บนแท่น Stud, ปุ่มพร้อม/ซ้อมกับบอท, ป๊อปอัปกติกา, และกล้องโคจรรอบลาน)
+  - `MarbleClient.client.luau` — กล้อง, HUD, หลอดแรงแนวตั้ง, เส้นเล็งประ/โค้ง, ปุ่มสกิล (`ViewportFrame`), `MarbleStyleBar`, input มือถือ/คีย์บอร์ด
   - `MarbleVFXController.luau` — VFX สกิลทั้ง 5 + `PlayPortal`, `PlayParryReady`, `PlayParryResult`, `PlayFeint` + cleanup
   - `FightIntroController.luau` — Cutscene เรียงแถวก่อนเริ่มรอบ
 - `assets/` — ต้นแบบ 3D จาก Sculta (`.sculta`, `.glb`, `.obj`, preview `.png`, `.svg`) รวมถึง `assets/skills/`
 
 ## 4. RemoteEvents (`ReplicatedStorage/Remotes`)
 สร้างใน `ArenaBootstrap.server.luau`:
-`RequestFlick`, `UpdateAimPose`, `GameStateUpdate`, `MarbleSFX`, `MarbleVFX`, `VoteMap`, `RequestStudioSolo`, `RequestParry`, `RequestFeint`, `ActivateSkill`, `LobbyAction`
+`RequestFlick`, `UpdateAimPose`, `GameStateUpdate`, `MarbleSFX`, `MarbleVFX`, `VoteMap`, `RequestStudioSolo`, `RequestParry`, `RequestFeint`, `ActivateSkill`
 
 ## 5. สกิล 5 ลายลูกแก้ว (ผูก 1:1, `SkillCooldownTurns = 2`)
 | ลายลูกแก้ว (`MarbleStyles`) | Skill ID | ชื่อไทย | Trigger | ผลหลัก |
