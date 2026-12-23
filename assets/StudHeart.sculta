@@ -1,0 +1,40 @@
+u = 0.16
+d = 0.22
+sr = 0.048
+sh = 0.034
+
+def hbar(ix0, ix1, iz, thick) = box((ix1 - ix0 + 1) * u, thick, u, at=((ix0 + ix1) * u / 2, 0, (iz + 0.5) * u))
+def top_stud(ix, iz) = cyl(sr, sh, segs=16, at=(ix * u, 0, (iz + 1) * u + sh / 2 - 0.005))
+def front_stud(ix, iz, yside) = cyl(sr, sh, segs=16, axis=y, at=(ix * u, yside * (d / 2 + sh / 2 - 0.005), (iz + 0.5) * u))
+
+_body = hbar(0, 0, 0, d)
+  | add(hbar(-1, 1, 1, d))
+  | add(hbar(-2, 2, 2, d))
+  | add(hbar(-3, 3, 3, d))
+  | add(hbar(-3, 3, 4, d))
+  | add(hbar(-2, -1, 5, d))
+  | add(hbar(1, 2, 5, d))
+_top_studs = [top_stud(i, 5) for i in [-2, -1, 1, 2]]
+_top_edges = [top_stud(i, 4) for i in [-3, 0, 3]]
+_front_r5 = [front_stud(i, 5, -1) for i in [-2, -1, 1, 2]]
+_front_r4 = [front_stud(i, 4, -1) for i in [-3, -1, 0, 1, 2, 3]]
+_front_r3 = [front_stud(i, 3, -1) for i in range(-3, 4)]
+_front_r2 = [front_stud(i, 2, -1) for i in range(-2, 3)]
+_front_r1 = [front_stud(i, 1, -1) for i in range(-1, 2)]
+_front_r0 = front_stud(0, 0, -1)
+_back_r5 = [front_stud(i, 5, 1) for i in [-2, -1, 1, 2]]
+_back_r4 = [front_stud(i, 4, 1) for i in range(-3, 4)]
+_back_r3 = [front_stud(i, 3, 1) for i in range(-3, 4)]
+_back_r2 = [front_stud(i, 2, 1) for i in range(-2, 3)]
+_back_r1 = [front_stud(i, 1, 1) for i in range(-1, 2)]
+_back_r0 = front_stud(0, 0, 1)
+
+heart_body = _body
+  | add(_top_studs)
+  | add(_top_edges)
+  | add(_front_r5) | add(_front_r4) | add(_front_r3) | add(_front_r2) | add(_front_r1) | add(_front_r0)
+  | add(_back_r5) | add(_back_r4) | add(_back_r3) | add(_back_r2) | add(_back_r1) | add(_back_r0)
+  | mat("stud_heart_red", color=(0.98, 0.18, 0.28), roughness=0.25, metallic=0.04)
+
+heart_shine = cyl(sr, sh, segs=16, axis=y, at=(-2 * u, -(d / 2 + sh / 2 + 0.002), 4.5 * u))
+  | mat("stud_heart_shine", color=(1.0, 0.80, 0.84), roughness=0.14, metallic=0.0)

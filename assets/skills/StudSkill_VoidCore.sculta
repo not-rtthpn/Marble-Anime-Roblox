@@ -1,0 +1,34 @@
+# StudSkill_VoidCore (Indian_Lutz - Void Vortex)
+sr = 0.046
+sh = 0.040
+
+def stud_z(x, y, ztop) = cyl(sr, sh, segs=16, at=(x, y, ztop + sh / 2 - 0.008))
+
+void_outer_ring = pipe(1.04, 0.88, 0.14, segs=16)
+  | add([
+      stud_z(0.96 * cos(i * pi / 4), 0.96 * sin(i * pi / 4), 0.07)
+      for i in range(8)
+    ])
+  | rot(22, 0, 0)
+  | mat("void_obsidian", color=(0.14, 0.11, 0.20), roughness=0.28, metallic=0.18)
+
+void_inner_ring = pipe(0.76, 0.64, 0.12, segs=16)
+  | add([
+      stud_z(0.70 * cos(i * pi / 3), 0.70 * sin(i * pi / 3), 0.06)
+      for i in range(6)
+    ])
+  | rot(-28, 32, 0)
+  | mat("lutz_gold", color=(0.98, 0.78, 0.22), roughness=0.24, metallic=0.52)
+
+def make_node(ang, zoff) = (
+  box(0.22, 0.22, 0.22, at=(1.24, 0, zoff))
+  | add(stud_z(1.24, 0, zoff + 0.11))
+  | add(cyl(sr, sh, segs=16, axis=x, at=(1.35 + sh / 2 - 0.008, 0, zoff)))
+  | rot(0, 0, ang)
+  | mat("void_violet", color=(0.74, 0.36, 1.0), emissive=(0.56, 0.18, 0.98), emissive_strength=1.8, roughness=0.2)
+)
+
+void_node_1 = make_node(0,    0.14)
+void_node_2 = make_node(90,  -0.14)
+void_node_3 = make_node(180,  0.14)
+void_node_4 = make_node(270, -0.14)

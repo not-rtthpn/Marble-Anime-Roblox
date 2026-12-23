@@ -1,0 +1,47 @@
+# StudSkill_GoldenAegis (Milky_Clambroth - Golden Aegis)
+sr = 0.045
+sh = 0.042
+
+def stud_z(x, y, ztop) = cyl(sr, sh, segs=16, at=(x, y, ztop + sh / 2 - 0.008))
+def stud_x(xfront, y, z) = cyl(sr, sh, segs=16, axis=x, at=(xfront + sh / 2 - 0.008, y, z))
+
+def make_shield(ang) = (
+  box(0.14, 0.36, 0.64, at=(0.78, 0, 0))
+  | add(box(0.14, 0.56, 0.40, at=(0.78, 0, 0.04)))
+  | add([
+      stud_z(0.78, -0.09, 0.32),
+      stud_z(0.78,  0.09, 0.32),
+      stud_z(0.78, -0.235, 0.24),
+      stud_z(0.78,  0.235, 0.24),
+      stud_x(0.85, -0.19,  0.15),
+      stud_x(0.85,  0.19,  0.15),
+      stud_x(0.85, -0.19, -0.07),
+      stud_x(0.85,  0.19, -0.07)
+    ])
+  | rot(0, 0, ang)
+  | mat("royal_gold", color=(0.98, 0.76, 0.16), roughness=0.26, metallic=0.45)
+)
+
+def make_emblem(ang) = (
+  box(0.05, 0.08, 0.24, at=(0.881, 0, 0.03))
+  | add(box(0.05, 0.22, 0.08, at=(0.881, 0, 0.05)))
+  | add(cyl(0.04, 0.04, segs=16, axis=x, at=(0.918, 0, 0.05)))
+  | rot(0, 0, ang)
+  | mat("ivory_glow", color=(1.0, 0.97, 0.88), emissive=(1.0, 0.86, 0.42), emissive_strength=1.2, roughness=0.2)
+)
+
+aegis_halo = pipe(0.46, 0.34, 0.12, segs=12, at=(0, 0, 0.56))
+  | add([
+      stud_z(0.40 * cos(i * pi / 2), 0.40 * sin(i * pi / 2), 0.62)
+      for i in range(4)
+    ])
+  | mat("halo_gold", color=(1.0, 0.84, 0.25), emissive=(1.0, 0.72, 0.15), emissive_strength=0.8, roughness=0.22, metallic=0.5)
+
+shield_1 = make_shield(0)
+shield_2 = make_shield(90)
+shield_3 = make_shield(180)
+shield_4 = make_shield(270)
+emblem_1 = make_emblem(0)
+emblem_2 = make_emblem(90)
+emblem_3 = make_emblem(180)
+emblem_4 = make_emblem(270)

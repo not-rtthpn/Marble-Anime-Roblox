@@ -1,0 +1,41 @@
+# StudSkill_TidalFin (CatsEye_Ocean - Tidal Curve)
+sr = 0.052
+sh = 0.042
+
+def stud_z(x, y, ztop) = cyl(sr, sh, segs=16, at=(x, y, ztop + sh / 2 - 0.008))
+
+_collar_studs = [
+  stud_z(0.60 * cos((i * 60 + 30) * pi / 180), 0.60 * sin((i * 60 + 30) * pi / 180), 0.07)
+  for i in range(6)
+]
+
+tidal_ring = pipe(0.66, 0.54, 0.14, segs=16)
+  | add(_collar_studs)
+  | mat("tidal_cyan", color=(0.04, 0.72, 0.98), roughness=0.28, metallic=0.1)
+
+def make_fin(ang) = (
+  box(0.24, 0.28, 0.18, at=(0.79, 0.00, 0.02))
+  | add(box(0.24, 0.30, 0.22, at=(0.95, 0.18, 0.10)))
+  | add(box(0.22, 0.28, 0.24, at=(1.08, 0.36, 0.20)))
+  | add([
+      stud_z(0.79, 0.00, 0.11),
+      stud_z(0.95, 0.18, 0.21),
+      stud_z(1.08, 0.36, 0.32)
+    ])
+  | rot(0, 0, ang)
+  | mat("ocean_blue", color=(0.08, 0.42, 0.92), roughness=0.32, metallic=0.12)
+)
+
+def make_foam(ang) = (
+  box(0.20, 0.16, 0.18, at=(1.06, 0.586, 0.24))
+  | add(stud_z(1.06, 0.586, 0.33))
+  | rot(0, 0, ang)
+  | mat("sea_foam", color=(0.95, 0.99, 1.0), emissive=(0.35, 0.85, 1.0), emissive_strength=0.9, roughness=0.22)
+)
+
+wave_fin_1 = make_fin(0)
+wave_fin_2 = make_fin(120)
+wave_fin_3 = make_fin(240)
+foam_crest_1 = make_foam(0)
+foam_crest_2 = make_foam(120)
+foam_crest_3 = make_foam(240)

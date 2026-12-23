@@ -1,0 +1,60 @@
+# Classic Roblox Stud Two-Handed Thai Marble Flick Pose
+# Coordinates (Z-up, 1 unit = 1 Roblox Stud):
+# Ground = Z=0.0, Hovering Marble center = (0, 0, 2.10), radius = 0.50, Flick direction = +Y
+
+def stud_block(sx, sy, sz, nx, ny) = box(sx, sy, sz, z0=0)
+  | add(cyl(0.13, 0.11, segs=12), at=[(((k % nx) - (nx - 1) / 2) * 0.48, (floor(k / nx) - (ny - 1) / 2) * 0.48, sz + 0.02) for k in range(nx * ny)])
+
+marble_glass = sphere(0.50, segs=24, rings=16, at=(0.0, 0.0, 2.10))
+  | mat("glass_shell", color=(0.86, 0.96, 0.99, 0.38), roughness=0.08, transmission=0.72, ior=1.5)
+
+marble_core = sphere(0.23, segs=16, rings=12, at=(0.0, 0.0, 2.10))
+  | mat("ruby_core", color=(0.95, 0.18, 0.22), roughness=0.3)
+
+# 1. LEFT HAND: Ground O-Ring Fist + Straight Vertical Thumb Pillar
+_lo_outer = stud_block(1.18, 1.04, 0.88, 2, 2) | move(-0.36, -0.22, 0.0)
+_lo_hole = box(0.54, 1.40, 0.46, at=(-0.42, -0.22, 0.43))
+_lo_ring = _lo_outer | cut(_lo_hole)
+_lwrist = stud_block(0.84, 0.92, 0.64, 2, 2) | rot(0, 0, -32) | move(-1.08, -1.04, 0.04)
+_lt_lower = box(0.44, 0.44, 0.52, z0=0.74) | move(-0.04, -0.06, 0.0)
+_lt_upper = box(0.40, 0.40, 0.38, z0=1.20) | move(-0.02, -0.04, 0.0)
+
+left_hand = union([_lo_ring, _lwrist, _lt_lower, _lt_upper])
+  | mat("skin_left", color=(0.82, 0.58, 0.41), roughness=0.54)
+
+left_cuff = stud_block(1.04, 0.96, 0.76, 2, 2)
+  | rot(4, 0, -32)
+  | move(-1.52, -1.72, 0.0)
+  | mat("navy_cuff_l", color=(0.15, 0.17, 0.30), roughness=0.72)
+
+# 2. RIGHT HAND: Angled wrist + 3 curled front knuckles + braced thumb + articulated index finger
+_rp_palm = stud_block(1.26, 1.18, 0.54, 2, 2)
+  | rot(-14, -6, 16)
+  | move(0.64, -1.16, 1.56)
+_rf_mid = box(0.35, 0.44, 0.68) | rot(10, 0, 14) | move(0.44, -0.62, 1.66)
+_rf_ring = box(0.34, 0.44, 0.65) | rot(10, 0, 14) | move(0.80, -0.70, 1.62)
+_rf_pinky = box(0.32, 0.42, 0.58) | rot(10, 0, 14) | move(1.14, -0.78, 1.57)
+_r_thumb = stud_block(0.38, 0.74, 0.36, 1, 2)
+  | rot(-6, 8, -26)
+  | move(-0.28, -0.96, 1.50)
+_rwrist = stud_block(0.92, 0.96, 0.58, 2, 2)
+  | rot(-18, -4, 18)
+  | move(0.90, -1.92, 1.28)
+
+right_hand = union([_rp_palm, _rf_mid, _rf_ring, _rf_pinky, _r_thumb, _rwrist])
+  | mat("skin_right", color=(0.85, 0.61, 0.44), roughness=0.54)
+
+_ri_prox = stud_block(0.36, 0.60, 0.34, 1, 1)
+  | rot(-16, 0, 8)
+  | move(0.14, -0.98, 1.92)
+_ri_dist = box(0.34, 0.36, 0.54)
+  | rot(20, 0, 4)
+  | move(0.06, -0.73, 1.98)
+
+right_index_finger = union([_ri_prox, _ri_dist])
+  | mat("skin_index", color=(0.89, 0.66, 0.49), roughness=0.50)
+
+right_cuff = stud_block(1.10, 0.98, 0.78, 2, 2)
+  | rot(-18, -4, 18)
+  | move(1.16, -2.66, 0.98)
+  | mat("navy_cuff_r", color=(0.15, 0.17, 0.30), roughness=0.72)

@@ -1,0 +1,41 @@
+# StudSkill_JadeAnchor (Emerald_Swirl - Jade Brake)
+sr = 0.048
+sh = 0.042
+
+def stud_z(x, y, ztop) = cyl(sr, sh, segs=16, at=(x, y, ztop + sh / 2 - 0.008))
+
+lock_ring = pipe(0.92, 0.78, 0.12, segs=16, at=(0, 0, 0.06))
+  | add([
+      stud_z(0.85 * cos((i * 90 + 45) * pi / 180), 0.85 * sin((i * 90 + 45) * pi / 180), 0.12)
+      for i in range(4)
+    ])
+  | mat("jade_dark", color=(0.06, 0.54, 0.30), roughness=0.34, metallic=0.12)
+
+def make_clamp(ang) = (
+  box(0.24, 0.26, 0.34, at=(1.09, 0, 0.17))
+  | add(box(0.50, 0.22, 0.18, at=(0.86, 0, 0.25)))
+  | add(box(0.16, 0.20, 0.28, at=(0.63, 0, 0.16)))
+  | add([
+      stud_z(1.09, 0, 0.34),
+      stud_z(0.82, 0, 0.34)
+    ])
+  | rot(0, 0, ang)
+  | mat("emerald_stud", color=(0.12, 0.82, 0.42), roughness=0.28, metallic=0.1)
+)
+
+def make_gem(ang) = (
+  box(0.06, 0.12, 0.22, at=(1.25, 0, 0.18))
+  | add(box(0.06, 0.20, 0.10, at=(1.25, 0, 0.18)))
+  | add(cyl(0.042, 0.04, segs=16, axis=x, at=(1.292, 0, 0.18)))
+  | rot(0, 0, ang)
+  | mat("mint_glow", color=(0.75, 1.0, 0.86), emissive=(0.25, 1.0, 0.58), emissive_strength=1.5, roughness=0.18)
+)
+
+jade_clamp_1 = make_clamp(0)
+jade_clamp_2 = make_clamp(90)
+jade_clamp_3 = make_clamp(180)
+jade_clamp_4 = make_clamp(270)
+jade_gem_1 = make_gem(0)
+jade_gem_2 = make_gem(90)
+jade_gem_3 = make_gem(180)
+jade_gem_4 = make_gem(270)

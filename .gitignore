@@ -1,0 +1,18 @@
+# Roblox / Rojo
+*.rbxlx.lock
+*.rbxl.lock
+sourcemap.json
+build/
+
+# Wally packages (restore with `wally install`)
+Packages/
+ServerPackages/
+DevPackages/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+*.tmp
+*.bak
