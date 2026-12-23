@@ -310,6 +310,7 @@ boardFrame.Position = UDim2.new(1, -12, 0, 10)
 boardFrame.Size = UDim2.new(0, 200, 0, 130)
 boardFrame.BackgroundColor3 = Color3.fromRGB(28, 24, 20)
 boardFrame.BackgroundTransparency = 0.25
+boardFrame.Visible = false
 boardFrame.Parent = screenGui
 makeCorner(boardFrame, 12)
 makeStroke(boardFrame, Color3.fromRGB(255, 255, 255), 1, 0.78)
@@ -344,6 +345,7 @@ powerContainer.Position = UDim2.new(0, 20, 0.54, 0)
 powerContainer.Size = UDim2.new(0, 42, 0, 224)
 powerContainer.BackgroundColor3 = Color3.fromRGB(246, 249, 255)
 powerContainer.BorderSizePixel = 0
+powerContainer.Visible = false
 powerContainer.Parent = screenGui
 makeCorner(powerContainer, 21)
 makeStroke(powerContainer, Color3.fromRGB(168, 178, 200), 2, 0.1)
@@ -437,6 +439,7 @@ hintLabel.TextSize = 12
 hintLabel.TextColor3 = Color3.fromRGB(240, 236, 226)
 hintLabel.Text = "ลากจอเพื่อเล็ง • กดค้างเพื่อชาร์จแรงดีด"
 hintLabel.Parent = hintPill
+hintPill.Visible = false
 
 local flickButton = Instance.new("TextButton")
 flickButton.Name = "FlickButton"
@@ -449,6 +452,7 @@ flickButton.Font = Enum.Font.GothamBlack
 flickButton.TextSize = 17
 flickButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 flickButton.Text = "กดค้างเพื่อดีด"
+flickButton.Visible = false
 flickButton.Parent = screenGui
 makeCorner(flickButton, 18)
 makeStroke(flickButton, Color3.fromRGB(255, 232, 188), 3, 0.15)
@@ -464,6 +468,7 @@ overviewBtn.Font = Enum.Font.GothamBold
 overviewBtn.TextSize = 14
 overviewBtn.TextColor3 = Color3.fromRGB(250, 244, 230)
 overviewBtn.Text = "มุมสูง"
+overviewBtn.Visible = false
 overviewBtn.Parent = screenGui
 makeCorner(overviewBtn, 10)
 makeStroke(overviewBtn, Color3.fromRGB(255, 255, 255), 1, 0.65)
@@ -733,8 +738,8 @@ mapVoteLayout.Parent = mapVoteCards
 local studioSoloBtn = Instance.new("TextButton")
 studioSoloBtn.Name = "StudioSoloButton"
 studioSoloBtn.AnchorPoint = Vector2.new(0.5, 1)
-studioSoloBtn.Position = UDim2.new(0.5, 0, 1, -56)
-studioSoloBtn.Size = UDim2.new(0, 260, 0, 46)
+studioSoloBtn.Position = UDim2.new(0.5, 0, 1, -18)
+studioSoloBtn.Size = UDim2.new(0, 260, 0, 44)
 studioSoloBtn.BackgroundColor3 = Color3.fromRGB(46, 148, 86)
 studioSoloBtn.Font = Enum.Font.GothamBlack
 studioSoloBtn.TextSize = 15
@@ -751,6 +756,95 @@ studioSoloBtn.Activated:Connect(function()
 		RequestStudioSolo:FireServer()
 	end
 end)
+
+-- NDS-style Spectator Close-up Bar (shown when player is on the Sala while a live match is running)
+local spectateOpenBtn = Instance.new("TextButton")
+spectateOpenBtn.Name = "SpectateOpenButton"
+spectateOpenBtn.AnchorPoint = Vector2.new(0.5, 1)
+spectateOpenBtn.Position = UDim2.new(0.5, 0, 1, -16)
+spectateOpenBtn.Size = UDim2.new(0, 198, 0, 42)
+spectateOpenBtn.BackgroundColor3 = Color3.fromRGB(34, 30, 26)
+spectateOpenBtn.BackgroundTransparency = 0.12
+spectateOpenBtn.AutoButtonColor = true
+spectateOpenBtn.Font = Enum.Font.GothamBlack
+spectateOpenBtn.TextSize = 14
+spectateOpenBtn.TextColor3 = Color3.fromRGB(255, 232, 152)
+spectateOpenBtn.Text = "👁️ ส่องผู้เล่นมุมใกล้ [V]"
+spectateOpenBtn.Visible = false
+spectateOpenBtn.ZIndex = 20
+spectateOpenBtn.Parent = screenGui
+makeCorner(spectateOpenBtn, 12)
+makeStroke(spectateOpenBtn, Color3.fromRGB(238, 198, 118), 2, 0.2)
+
+local spectateBar = Instance.new("Frame")
+spectateBar.Name = "SpectateControlsBar"
+spectateBar.AnchorPoint = Vector2.new(0.5, 1)
+spectateBar.Position = UDim2.new(0.5, 0, 1, -16)
+spectateBar.Size = UDim2.new(0, 412, 0, 46)
+spectateBar.BackgroundColor3 = Color3.fromRGB(28, 24, 20)
+spectateBar.BackgroundTransparency = 0.10
+spectateBar.Visible = false
+spectateBar.ZIndex = 20
+spectateBar.Parent = screenGui
+makeCorner(spectateBar, 14)
+makeStroke(spectateBar, Color3.fromRGB(238, 198, 118), 2, 0.18)
+
+local specPrevBtn = Instance.new("TextButton")
+specPrevBtn.Name = "PrevButton"
+specPrevBtn.AnchorPoint = Vector2.new(0, 0.5)
+specPrevBtn.Position = UDim2.new(0, 8, 0.5, 0)
+specPrevBtn.Size = UDim2.fromOffset(36, 32)
+specPrevBtn.BackgroundColor3 = Color3.fromRGB(56, 48, 40)
+specPrevBtn.Font = Enum.Font.GothamBlack
+specPrevBtn.TextSize = 15
+specPrevBtn.TextColor3 = Color3.new(1, 1, 1)
+specPrevBtn.Text = "◀"
+specPrevBtn.ZIndex = 21
+specPrevBtn.Parent = spectateBar
+makeCorner(specPrevBtn, 8)
+
+local specTargetLbl = Instance.new("TextLabel")
+specTargetLbl.Name = "TargetLabel"
+specTargetLbl.Position = UDim2.fromOffset(50, 0)
+specTargetLbl.Size = UDim2.fromOffset(206, 46)
+specTargetLbl.BackgroundTransparency = 1
+specTargetLbl.Font = Enum.Font.GothamBold
+specTargetLbl.TextSize = 13
+specTargetLbl.TextTruncate = Enum.TextTruncate.AtEnd
+specTargetLbl.TextColor3 = Color3.fromRGB(255, 242, 206)
+specTargetLbl.Text = "👁️ กำลังส่อง..."
+specTargetLbl.ZIndex = 21
+specTargetLbl.Parent = spectateBar
+
+local specNextBtn = Instance.new("TextButton")
+specNextBtn.Name = "NextButton"
+specNextBtn.AnchorPoint = Vector2.new(0, 0.5)
+specNextBtn.Position = UDim2.new(0, 260, 0.5, 0)
+specNextBtn.Size = UDim2.fromOffset(36, 32)
+specNextBtn.BackgroundColor3 = Color3.fromRGB(56, 48, 40)
+specPrevBtn.AutoButtonColor = true
+specNextBtn.AutoButtonColor = true
+specNextBtn.Font = Enum.Font.GothamBlack
+specNextBtn.TextSize = 15
+specNextBtn.TextColor3 = Color3.new(1, 1, 1)
+specNextBtn.Text = "▶"
+specNextBtn.ZIndex = 21
+specNextBtn.Parent = spectateBar
+makeCorner(specNextBtn, 8)
+
+local specExitBtn = Instance.new("TextButton")
+specExitBtn.Name = "ReturnSalaButton"
+specExitBtn.AnchorPoint = Vector2.new(1, 0.5)
+specExitBtn.Position = UDim2.new(1, -8, 0.5, 0)
+specExitBtn.Size = UDim2.fromOffset(102, 32)
+specExitBtn.BackgroundColor3 = Color3.fromRGB(184, 72, 44)
+specExitBtn.Font = Enum.Font.GothamBlack
+specExitBtn.TextSize = 12
+specExitBtn.TextColor3 = Color3.new(1, 1, 1)
+specExitBtn.Text = "🏛️ กลับศาลา"
+specExitBtn.ZIndex = 21
+specExitBtn.Parent = spectateBar
+makeCorner(specExitBtn, 8)
 
 local aimFolder = Instance.new("Folder")
 aimFolder.Name = "ClientAimVisuals"
@@ -991,6 +1085,9 @@ local lastSentPitch = defaultPitchRad
 local lastPoseSendTime = 0
 local aimInitializedForKey = ""
 local overviewMode = false
+local closeSpectateMode = false
+local spectateCursor = 1
+local frozenWalkHumanoid: Humanoid? = nil
 local isCharging = false
 local chargePower = 0.35
 local chargeDir = 1
@@ -1009,31 +1106,73 @@ local function getActiveMap(): Instance?
 	return Workspace:FindFirstChild("ActiveMap") or Workspace:FindFirstChild("Map_ThaiMarble_MVP")
 end
 
-local function getMyMarble(): BasePart?
+local function getMarbleByKey(ownerKey: string): BasePart?
+	if ownerKey == "" then return nil end
 	local map = getActiveMap()
 	if not map then return nil end
 	local container = map:FindFirstChild("Gameplay_Runtime") and map.Gameplay_Runtime:FindFirstChild("ActiveMarbles")
 	if not container then return nil end
 	for _, m in container:GetChildren() do
-		if m:IsA("BasePart") and m:GetAttribute("OwnerKey") == myKey then
+		if m:IsA("BasePart") and m:GetAttribute("OwnerKey") == ownerKey then
 			return m
 		end
 	end
 	return nil
 end
 
+local function getMyMarble(): BasePart?
+	return getMarbleByKey(myKey)
+end
+
 local function getTurnMarble(): BasePart?
-	if state.turnKey == "" then return nil end
-	local map = getActiveMap()
-	if not map then return nil end
-	local container = map:FindFirstChild("Gameplay_Runtime") and map.Gameplay_Runtime:FindFirstChild("ActiveMarbles")
-	if not container then return nil end
-	for _, m in container:GetChildren() do
-		if m:IsA("BasePart") and m:GetAttribute("OwnerKey") == state.turnKey then
-			return m
-		end
+	return getMarbleByKey(state.turnKey)
+end
+
+local function getSalaHumanoid(): Humanoid?
+	local char = localPlayer.Character
+	if not char or not char.Parent then return nil end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum and hum.Health > 0 then
+		return hum
 	end
 	return nil
+end
+
+local function isLiveMatchPhase(): boolean
+	return state.phase == "LagPhase"
+		or state.phase == "WaitLagStop"
+		or state.phase == "PlayerTurn"
+		or state.phase == "WaitMarblesStop"
+end
+
+local function getAliveSpectateTargets()
+	local list = {}
+	for _, entry in (state.scoreboard or {}) do
+		if not entry.eliminated then
+			table.insert(list, entry)
+		end
+	end
+	return list
+end
+
+local function setCloseSpectateMode(enabled: boolean)
+	closeSpectateMode = enabled
+	local hum = getSalaHumanoid()
+	if enabled and hum then
+		frozenWalkHumanoid = hum
+		hum.WalkSpeed = 0
+		hum.JumpPower = 0
+	else
+		if frozenWalkHumanoid and frozenWalkHumanoid.Parent then
+			frozenWalkHumanoid.WalkSpeed = 16
+			frozenWalkHumanoid.JumpPower = 50
+		end
+		if hum then
+			hum.WalkSpeed = 16
+			hum.JumpPower = 50
+		end
+		frozenWalkHumanoid = nil
+	end
 end
 
 local function isParticipant(): boolean
@@ -1319,6 +1458,30 @@ local function flipSkillCurve()
 	end
 end
 
+spectateOpenBtn.Activated:Connect(function()
+	if isLiveMatchPhase() and not isParticipant() and #getAliveSpectateTargets() > 0 then
+		setCloseSpectateMode(true)
+	end
+end)
+
+specExitBtn.Activated:Connect(function()
+	setCloseSpectateMode(false)
+end)
+
+specPrevBtn.Activated:Connect(function()
+	local targets = getAliveSpectateTargets()
+	if #targets > 0 then
+		spectateCursor = ((spectateCursor - 2) % #targets) + 1
+	end
+end)
+
+specNextBtn.Activated:Connect(function()
+	local targets = getAliveSpectateTargets()
+	if #targets > 0 then
+		spectateCursor = (spectateCursor % #targets) + 1
+	end
+end)
+
 parryButton.Activated:Connect(triggerParry)
 feintButton.Activated:Connect(triggerFeint)
 skillWidget.Activated:Connect(triggerSkill)
@@ -1337,8 +1500,12 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	elseif input.KeyCode == Enum.KeyCode.S or input.KeyCode == Enum.KeyCode.Down then
 		keyPitchDown = true
 	elseif input.KeyCode == Enum.KeyCode.V then
-		overviewMode = not overviewMode
-		overviewBtn.Text = overviewMode and "มุมเล็ง" or "มุมสูง"
+		if isLiveMatchPhase() and not isParticipant() and #getAliveSpectateTargets() > 0 then
+			setCloseSpectateMode(not closeSpectateMode)
+		else
+			overviewMode = not overviewMode
+			overviewBtn.Text = overviewMode and "มุมเล็ง" or "มุมสูง"
+		end
 	elseif input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonX then
 		if state.turnKey == myKey then
 			triggerSkill()
@@ -1352,14 +1519,16 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	elseif input.KeyCode == Enum.KeyCode.F then
 		triggerFeint()
 	elseif input.UserInputType == Enum.UserInputType.Touch then
-		if not activeTouchObj then
+		if isParticipant() and isLiveMatchPhase() and not activeTouchObj then
 			activeTouchObj = input
 			lastDragPos = Vector2.new(input.Position.X, input.Position.Y)
 			isDragging = true
 		end
 	elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseButton2 then
-		isDragging = true
-		lastDragPos = Vector2.new(input.Position.X, input.Position.Y)
+		if isParticipant() and isLiveMatchPhase() then
+			isDragging = true
+			lastDragPos = Vector2.new(input.Position.X, input.Position.Y)
+		end
 	end
 end)
 
@@ -1619,7 +1788,7 @@ GameStateUpdate.OnClientEvent:Connect(function(snapshot)
 	phaseDesc.Text = spectating and string.format("ผู้เล่นเต็ม %d คน • คุณจะได้เข้ารอบถัดไป", state.maxPlayers or 6) or state.message
 	timerBadge.Text = tostring(math.ceil(state.timeLeft))
 
-	local inIntro = (state.phase == "RoundStart") and (#(state.scoreboard or {}) > 0)
+	local inIntro = (state.phase == "RoundStart") and (#(state.scoreboard or {}) > 0) and (not spectating)
 	local inLobbyOrVote = (state.phase == "Lobby" or state.phase == "MapVote")
 	if inIntro then
 		FightIntroController.Start(state, sfxPlayers.FightGong)
@@ -1627,9 +1796,16 @@ GameStateUpdate.OnClientEvent:Connect(function(snapshot)
 		FightIntroController.Stop()
 	end
 
+	local aliveParticipant = isParticipant() and (not inLobbyOrVote) and (state.phase ~= "RoundEnd")
+	if aliveParticipant or (not isLiveMatchPhase()) or (#getAliveSpectateTargets() == 0) then
+		if closeSpectateMode then
+			setCloseSpectateMode(false)
+		end
+	end
+
 	statusFrame.Visible = not inIntro
 	boardFrame.Visible = (not inIntro) and (not inLobbyOrVote)
-	overviewBtn.Visible = (not inIntro) and (not inLobbyOrVote)
+	overviewBtn.Visible = (not inIntro) and (not inLobbyOrVote) and aliveParticipant
 	studioSoloBtn.Visible = RunService:IsStudio() and (state.phase == "Lobby")
 	updateMapVoteUI()
 
@@ -1753,10 +1929,10 @@ GameStateUpdate.OnClientEvent:Connect(function(snapshot)
 		curveDirBtn.Text = (cSign >= 0) and "↶ ปั่นโค้งซ้าย [Q]" or "↷ ปั่นโค้งขวา [Q]"
 	end
 
-	flickButton.Visible = (not inIntro) and (not inLobbyOrVote) and (not spectating) and (not showParry)
+	flickButton.Visible = (not inIntro) and (not inLobbyOrVote) and aliveParticipant and (not showParry)
 	flickButton.BackgroundTransparency = shootable and 0 or 0.55
 	flickButton.Active = shootable
-	local showPower = (not inIntro) and (not inLobbyOrVote) and (not spectating) and (shootable or state.phase == "WaitMarblesStop" or state.phase == "WaitLagStop")
+	local showPower = (not inIntro) and (not inLobbyOrVote) and aliveParticipant and (shootable or state.phase == "WaitMarblesStop" or state.phase == "WaitLagStop")
 	powerContainer.Visible = showPower
 	hintPill.Visible = showPower
 	refreshControlsText()
@@ -2127,9 +2303,65 @@ RunService.RenderStepped:Connect(function(dt: number)
 		end
 	end
 
+	local salaHum = getSalaHumanoid()
+	local aliveInMatch = isParticipant() and (state.phase ~= "Lobby" and state.phase ~= "MapVote" and state.phase ~= "RoundEnd")
+	local canCloseSpectate = (not aliveInMatch) and isLiveMatchPhase() and (#getAliveSpectateTargets() > 0)
+	if not canCloseSpectate and closeSpectateMode then
+		setCloseSpectateMode(false)
+	end
+
+	spectateOpenBtn.Visible = canCloseSpectate and (salaHum ~= nil) and (not closeSpectateMode)
+	spectateBar.Visible = canCloseSpectate and closeSpectateMode
+
+	-- If player is on the Sala as an Avatar and NOT using close-up spectate cam, hand control to Roblox Custom camera!
+	if (not aliveInMatch) and salaHum and (not closeSpectateMode) then
+		if frozenWalkHumanoid and frozenWalkHumanoid.Parent then
+			frozenWalkHumanoid.WalkSpeed = 16
+			frozenWalkHumanoid.JumpPower = 50
+			frozenWalkHumanoid = nil
+		end
+		if camera.CameraType ~= Enum.CameraType.Custom then
+			camera.CameraType = Enum.CameraType.Custom
+		end
+		if camera.CameraSubject ~= salaHum then
+			camera.CameraSubject = salaHum
+		end
+		return
+	end
+
 	camera.CameraType = Enum.CameraType.Scriptable
 	local targetCF: CFrame
-	if spectating or overviewMode or state.phase == "Lobby" or state.phase == "MapVote" or state.phase == "RoundStart" or state.phase == "RoundEnd" then
+	if canCloseSpectate and closeSpectateMode then
+		local targets = getAliveSpectateTargets()
+		if spectateCursor > #targets then
+			spectateCursor = 1
+		end
+		local chosen = targets[spectateCursor]
+		local specMarble = chosen and getMarbleByKey(chosen.key) or turnMarble
+		if chosen then
+			local statusTag = chosen.isHunter and "🔥 เป็นอี!" or string.format("♥%d", chosen.hearts or 3)
+			specTargetLbl.Text = string.format("👁️ %s • %s", tostring(chosen.name), statusTag)
+		end
+		if specMarble then
+			local focusPos = Vector3.new(specMarble.Position.X, math.max(0.25, specMarble.Position.Y), specMarble.Position.Z)
+			local vel = specMarble.AssemblyLinearVelocity
+			local planar = Vector3.new(vel.X, 0, vel.Z)
+			local dir: Vector3
+			if planar.Magnitude > 1.5 then
+				dir = planar.Unit
+			else
+				local toHole = Vector3.new(state.holeCenter.X - focusPos.X, 0, state.holeCenter.Z - focusPos.Z)
+				dir = (toHole.Magnitude > 0.1) and toHole.Unit or Vector3.new(0, 0, -1)
+			end
+			local camPos = focusPos - dir * 11.2 + Vector3.new(0, 7.6, 0)
+			targetCF = CFrame.lookAt(camPos, focusPos + dir * 4.2)
+		else
+			targetCF = CFrame.lookAt(Vector3.new(0, 38, 30), Vector3.new(0, 0, 0))
+		end
+	elseif (not aliveInMatch) and (state.phase == "Lobby" or state.phase == "MapVote" or state.phase == "RoundEnd") then
+		-- Smooth Sala balcony vista while Avatar finishes loading onto the Sala
+		targetCF = CFrame.lookAt(Vector3.new(0, 23.5, 55.0), Vector3.new(0, 1.5, 0))
+	elseif spectating or overviewMode or state.phase == "RoundStart" then
 		targetCF = CFrame.lookAt(Vector3.new(0, 44, 34), Vector3.new(0, 0, -2))
 	elseif myMarble then
 		local flatDir = getFlatAimDirection()

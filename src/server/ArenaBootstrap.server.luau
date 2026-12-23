@@ -19,6 +19,7 @@ local MarblePhysicsService = require(script.Parent:WaitForChild("MarblePhysicsSe
 local TempleDogService = require(script.Parent:WaitForChild("TempleDogService"))
 local PortalService = require(script.Parent:WaitForChild("PortalService"))
 local SchoolBallService = require(script.Parent:WaitForChild("SchoolBallService"))
+local LobbyTowerService = require(script.Parent:WaitForChild("LobbyTowerService"))
 local RoundManager = require(script.Parent:WaitForChild("RoundManager"))
 
 Players.CharacterAutoLoads = false
@@ -32,4 +33,5 @@ MarblePhysicsService.Init()
 TempleDogService.Init()
 PortalService.Init()
 SchoolBallService.Init()
+LobbyTowerService.Init()
 task.spawn(RoundManager.Start)

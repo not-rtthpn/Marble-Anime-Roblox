@@ -11,6 +11,7 @@ local MarblePhysicsService = require(script.Parent:WaitForChild("MarblePhysicsSe
 local TempleDogService = require(script.Parent:WaitForChild("TempleDogService"))
 local PortalService = require(script.Parent:WaitForChild("PortalService"))
 local SchoolBallService = require(script.Parent:WaitForChild("SchoolBallService"))
+local LobbyTowerService = require(script.Parent:WaitForChild("LobbyTowerService"))
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local RequestFlick = Remotes:WaitForChild("RequestFlick")
@@ -174,6 +175,15 @@ local function buildStateSnapshot()
 		if fcd > 0 then feintCdLeft[k] = fcd end
 	end
 
+	local winsByPlayer = {}
+	for _, plr in Players:GetPlayers() do
+		local k = tostring(plr.UserId)
+		local w = RoundManager._winsByKey[k] or 0
+		if w > 0 then
+			table.insert(winsByPlayer, { key = k, name = plr.DisplayName, wins = w })
+		end
+	end
+
 	local mapInfo = MapManager.GetActiveMapInfo()
 	local active = RoundManager._activeParticipant
 	return {
@@ -195,6 +205,7 @@ local function buildStateSnapshot()
 		parryActiveLeft = parryActLeft,
 		feintCooldownLeft = feintCdLeft,
 		preferredStyles = prefCopy,
+		winsByPlayer = winsByPlayer,
 		minPlayers = ArenaConfig.MinPlayersToStart or 2,
 		maxPlayers = ArenaConfig.MaxPlayersPerMatch or 6,
 		readyCount = 0,
@@ -206,7 +217,9 @@ local function buildStateSnapshot()
 end
 
 local function broadcastState()
-	GameStateUpdate:FireAllClients(buildStateSnapshot())
+	local snap = buildStateSnapshot()
+	LobbyTowerService.UpdateBoard(snap)
+	GameStateUpdate:FireAllClients(snap)
 end
 
 local function setReplicationFocus(player: Player?, target: BasePart?)
@@ -227,10 +240,29 @@ local function setReplicationFocus(player: Player?, target: BasePart?)
 	end)
 end
 
+local function isActiveRoundParticipant(player: Player): boolean
+	local ph = RoundManager._phase
+	if ph == "Lobby" or ph == "MapVote" or ph == "RoundEnd" then
+		return false
+	end
+	local p = RoundManager._participantsByKey[tostring(player.UserId)]
+	return (p ~= nil and not p.isBot and not p.eliminated and not p.left)
+end
+
 local function markPlayerReady(player: Player)
 	if not player or not player.Parent then return end
 	setReplicationFocus(player, nil)
 	RoundManager._readyPlayers[player] = true
+	if not isActiveRoundParticipant(player) then
+		LobbyTowerService.SpawnInLobby(player)
+	end
+	if RoundManager._phase == "Lobby" then
+		broadcastState()
+	else
+		local snap = buildStateSnapshot()
+		LobbyTowerService.UpdateBoard(snap)
+		GameStateUpdate:FireClient(player, snap)
+	end
 end
 
 local function watchPlayerPresence(player: Player)
@@ -295,10 +327,13 @@ local function setupParticipants()
 	local numHumans = #humans
 	local takeCount = math.min(numHumans, maxPerMatch)
 
+	local chosenHumans: { [Player]: boolean } = {}
 	local usedBotStyles = {}
 	for i = 1, takeCount do
 		local idx = ((RoundManager._rotationOffset + i - 1) % numHumans) + 1
 		local plr = humans[idx]
+		chosenHumans[plr] = true
+		LobbyTowerService.DespawnFromLobby(plr)
 		local key = tostring(plr.UserId)
 		local prefIdx = RoundManager._preferredStyleByKey[key]
 		local styleIdx = (type(prefIdx) == "number" and prefIdx >= 1 and prefIdx <= #ArenaConfig.MarbleStyles)
@@ -330,6 +365,12 @@ local function setupParticipants()
 		}
 		table.insert(RoundManager._participants, p)
 		RoundManager._participantsByKey[key] = p
+	end
+
+	for _, plr in humans do
+		if not chosenHumans[plr] then
+			LobbyTowerService.SpawnInLobby(plr)
+		end
 	end
 
 	if numHumans > maxPerMatch then
@@ -592,7 +633,13 @@ local function handleMarbleHit(m1: BasePart, m2: BasePart)
 			victim.eliminated = true
 			MarblePhysicsService.RemoveMarble(victimMarble)
 			if victim.player then
-				setReplicationFocus(victim.player, nil)
+				local eliminatedPlr = victim.player
+				setReplicationFocus(eliminatedPlr, nil)
+				task.delay(1.5, function()
+					if eliminatedPlr.Parent and not isActiveRoundParticipant(eliminatedPlr) then
+						LobbyTowerService.SpawnInLobby(eliminatedPlr)
+					end
+				end)
 			end
 
 			active.score += 2
@@ -844,32 +891,44 @@ function RoundManager.Start()
 		broadcastState()
 	end
 
+	local function applyPlayerStyleSelection(player: Player, arg: any, fromPedestal: boolean?)
+		if not isFiniteNumber(arg) then return end
+		local key = tostring(player.UserId)
+		local styleIdx = math.clamp(math.floor(arg), 1, 5)
+		RoundManager._preferredStyleByKey[key] = styleIdx
+		local newStyle = ArenaConfig.MarbleStyles[styleIdx]
+		local skillCfg = getSkillConfigForStyle(newStyle)
+		local p = RoundManager._participantsByKey[key]
+		if p and not p.isBot and not p.eliminated and not p.left then
+			local canSwapLive = (RoundManager._phase == "LagPhase" and not RoundManager._lagSubmitted[key])
+				or (RoundManager._phase == "PlayerTurn" and RoundManager._activeParticipant == p and RoundManager._pendingFlick == nil)
+			if canSwapLive then
+				p.style = newStyle
+				p.color = newStyle.primary
+				p.skillId = skillCfg and skillCfg.id or "CrimsonDrive"
+				p.armedSkill = ""
+				if p.marble and p.marble.Parent then
+					MarblePhysicsService.RestyleMarble(p.marble, newStyle)
+				end
+				syncMarbleSkillAttrs(p)
+			end
+		end
+		if fromPedestal then
+			MarbleSFX:FireClient(player, "Clink", Vector3.zero, 28)
+		end
+		broadcastState()
+	end
+
+	LobbyTowerService.SetSelectStyleCallback(function(plr: Player, styleIdx: number)
+		applyPlayerStyleSelection(plr, styleIdx, true)
+	end)
+
 	ActivateSkill.OnServerEvent:Connect(function(player: Player, action: any, arg: any)
 		local key = tostring(player.UserId)
 		local actName = (type(action) == "string") and action or "Use"
 
 		if actName == "SelectStyle" then
-			if not isFiniteNumber(arg) then return end
-			local styleIdx = math.clamp(math.floor(arg), 1, 5)
-			RoundManager._preferredStyleByKey[key] = styleIdx
-			local p = RoundManager._participantsByKey[key]
-			if p and not p.isBot and not p.eliminated and not p.left then
-				local canSwapLive = (RoundManager._phase == "LagPhase" and not RoundManager._lagSubmitted[key])
-					or (RoundManager._phase == "PlayerTurn" and RoundManager._activeParticipant == p and RoundManager._pendingFlick == nil)
-				if canSwapLive then
-					local newStyle = ArenaConfig.MarbleStyles[styleIdx]
-					local skillCfg = getSkillConfigForStyle(newStyle)
-					p.style = newStyle
-					p.color = newStyle.primary
-					p.skillId = skillCfg and skillCfg.id or "CrimsonDrive"
-					p.armedSkill = ""
-					if p.marble and p.marble.Parent then
-						MarblePhysicsService.RestyleMarble(p.marble, newStyle)
-					end
-					syncMarbleSkillAttrs(p)
-				end
-			end
-			broadcastState()
+			applyPlayerStyleSelection(player, arg, false)
 			return
 		end
 
@@ -1062,20 +1121,55 @@ function RoundManager.Start()
 	end
 
 	while true do
+		RoundManager._studioSoloEnabled = false
+		RoundManager._participants = {}
+		RoundManager._participantsByKey = {}
+		RoundManager._activeParticipant = nil
+		MarblePhysicsService.ResetRound()
+		LobbyTowerService.EnsureAllInLobby(getReadyPlayerList())
+
+		RoundManager._phase = "Lobby"
+		local minP = ArenaConfig.MinPlayersToStart or 2
+		local maxP = ArenaConfig.MaxPlayersPerMatch or 6
 		if not hasEnoughPlayers() then
-			RoundManager._phase = "Lobby"
-			local minP = ArenaConfig.MinPlayersToStart or 2
+			RoundManager._timeLeft = 0
 			local readyCount = #getReadyPlayerList()
-			RoundManager._lastMessage = string.format("รอผู้เล่นเข้าลาน... (%d/%d คน • รองรับสูงสุด %d คน)", readyCount, minP, ArenaConfig.MaxPlayersPerMatch or 6)
+			RoundManager._lastMessage = string.format("เดินชมสนามบนศาลา • รอผู้เล่น (%d/%d คน • สูงสุด %d คน)", readyCount, minP, maxP)
 			broadcastState()
+			local lobbyHeartbeat = 0
 			while not hasEnoughPlayers() do
-				task.wait(0.25)
+				local dt = task.wait(0.25)
+				lobbyHeartbeat += dt
 				local curReady = #getReadyPlayerList()
-				if curReady ~= readyCount then
+				if curReady ~= readyCount or lobbyHeartbeat >= 1.0 then
+					lobbyHeartbeat = 0
 					readyCount = curReady
-					RoundManager._lastMessage = string.format("รอผู้เล่นเข้าลาน... (%d/%d คน • รองรับสูงสุด %d คน)", readyCount, minP, ArenaConfig.MaxPlayersPerMatch or 6)
+					RoundManager._lastMessage = string.format("เดินชมสนามบนศาลา • รอผู้เล่น (%d/%d คน • สูงสุด %d คน)", readyCount, minP, maxP)
 					broadcastState()
 				end
+			end
+		end
+
+		if hasEnoughPlayers() and not RoundManager._studioSoloEnabled then
+			local lobbyDur = ArenaConfig.LobbyIntermissionDuration or 6.0
+			local lobbyElapsed = 0
+			local lobbyAcc = 0.25
+			while lobbyElapsed < lobbyDur do
+				if not hasEnoughPlayers() then
+					break
+				end
+				RoundManager._timeLeft = math.max(0, lobbyDur - lobbyElapsed)
+				RoundManager._lastMessage = string.format("พักบนศาลาชมวิว • เลือกลูกแก้วที่แท่นก่อนโหวตแมพ (%d คน)", #getReadyPlayerList())
+				if lobbyAcc >= 0.25 then
+					lobbyAcc = 0
+					broadcastState()
+				end
+				local dt = task.wait(0.1)
+				lobbyElapsed += dt
+				lobbyAcc += dt
+			end
+			if not hasEnoughPlayers() then
+				continue
 			end
 		end
 
@@ -1516,6 +1610,7 @@ function RoundManager.Start()
 		RoundManager._winnerName = (winner and winner.name) or "ไม่มีผู้ชนะ"
 		RoundManager._lastMessage = "ผู้ชนะรอบนี้: " .. RoundManager._winnerName
 		RoundManager._timeLeft = ArenaConfig.IntermissionDuration
+		LobbyTowerService.EnsureAllInLobby(getReadyPlayerList())
 		broadcastState()
 
 		local inter = 0

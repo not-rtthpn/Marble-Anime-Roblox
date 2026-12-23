@@ -37,6 +37,7 @@
 - ระบบหัวใจ 3 ดวง + `StudHeart` ไร้กรอบ + animation ลูกแก้วแตก (`Shatter`)
 
 ### Not Yet Verified / Known Risks
+- **Sala close-up spectate (V / ◀ ▶):** ตรรกะเขียนแล้วแต่ยังไม่ได้จับภาพกล้องมุมใกล้ในแมตช์สดกับผู้เล่นจริง; ยังไม่ได้เทสหลายคนบนศาลาพร้อมกัน, ปุ่ม/ป้ายบนมือถือ
 - **Mobile narrow screen:** ยังไม่ได้ตรวจ layout ของ `SkillButton` / `CurveDirectionButton` / `MarbleStyleBar` บนจอแคบ (เช่น iPhone SE)
 - **Real 2–6 player multi-client:** ยังไม่ได้ทดสอบคนจริงพร้อมกัน (`VoidVortex` ดูดหลายคน, ตกหลุมพร้อมกันหลายคน, ลำดับ `GoldenAegis` + `Parry`)
 - **Visual feel:** ยังรอรีวิวความโค้ง `TidalCurve` และขนาด/แสง VFX ในมุมมองผู้เล่นจริง

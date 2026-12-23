@@ -20,7 +20,7 @@
 5. **Studio ↔ Rojo Sync:** ไฟล์ใน `src/` mirror ตรงกับ Roblox Studio 1:1 — **ห้าม** เขียนทับทั้งไฟล์จากเวอร์ชันเก่าโดยไม่เช็ก Studio ก่อน เพราะ Place บน Cloud เก็บ `ServerStorage/Maps`, `ServerStorage/MapPrefabs`, และ `ServerStorage/MapPrefabs/SkillModels` ที่ไม่ได้อยู่ใน Git
 6. **Clean Engineering:** แก้ให้น้อยและตรงจุดที่สุด (YAGNI), ใช้ของเดิม/API มาตรฐาน, อย่าลดการตรวจสอบฝั่งเซิร์ฟเวอร์, และตั้ง `ChangeHistoryService:SetWaypoint` ทุกครั้งหลังแก้ใน Studio `Edit` mode
 
-## 3. โครงสร้างไฟล์ (16 Luau Scripts)
+## 3. โครงสร้างไฟล์ (17 Luau Scripts)
 แมปตาม `default.project.json`:
 - `ReplicatedStorage/Shared` (`src/shared/`):
   - `ArenaConfig.luau` — ค่าคงที่ฟิสิกส์/กริด/กติกา, `MarbleStyles`, `MarbleSkills`, `SFXAssets`, `InnerHoleSlots`, `ComputeEffectivePitchRad()`
@@ -35,6 +35,7 @@
   - `ArenaGridManager.luau` — สลับ `Tile_Hole` ใน Inner 3×3 (`X, Z ∈ {-12, 0, 12}`), ย้าย Tile ที่พักไว้ `ServerStorage.ActiveMapParkedTiles`
   - `MapManager.luau` — โหลด/สลับแมพเป็น `Workspace.ActiveMap` (fallback `Map_ThaiMarble_MVP`) และปรับ Lighting
   - `PortalService.luau` — ประตูมิติ 4 มุมบนแมพ `ClassicTempleMVP`
+  - `LobbyTowerService.luau` — ศาลาไม้ Classic Stud 2 ชั้น (`Workspace/Lobby_ViewingTower`, `Z=44..84`, พื้นชั้น 1 `Y=18`, ชั้น 2 `Y=28.5`) สร้างจากโค้ด, 6 จุดเกิด Avatar, แท่นเลือกลูกแก้ว 5 แท่น (`ProximityPrompt` [E]), ป้ายสถานะสด/กติกา, `SpawnInLobby`/`DespawnFromLobby` (Avatar ↔ ลูกแก้ว)
   - `SchoolBallService.luau` — ลูกบอลพลาสติกกลิ้งผ่านสนามบนแมพ `PrimarySchoolyard`
   - `TempleDogService.luau` — หมาวัดนอนขวางสนามบนแมพ `ThaiTempleYard` (`TempleDogCooldown = 60`)
 - `StarterPlayer/StarterPlayerScripts` (`src/client/`):
@@ -78,3 +79,9 @@
 - Playtest ใน Studio ไม่มี error ใน Console และปิด Playtest กลับสู่ `Edit` mode
 - เก็บไฟล์ที่ยังไม่เทสจริง (เช่น จอมือถือแคบ iPhone SE, multi-client 2–6 คนจริง) ไว้ในสรุปและอัปเดต `CHANGELOG.md`
 - อย่าลืม **Save/Publish to Cloud** ใน Roblox Studio และ commit/push โค้ดผ่าน Git
+
+## 9. Lobby ศาลา (Natural Disaster Survival style)
+- ผู้เล่นที่ไม่ได้ลงสนาม/ลูกแก้วแตก (หน่วง 1.5s)/รอคิว = Avatar เดินบนศาลา; ผู้ที่ลงสนามถูก `Character:Destroy()` และใช้กล้องลูกแก้วเดิม
+- `CharacterAutoLoads=false` ต้องคงไว้ — เซิร์ฟเวอร์คุม `LoadCharacterAsync` ผ่าน `LobbyTowerService` เท่านั้น
+- Client: `MarbleClient` ปล่อย `CameraType.Custom` เมื่อมี Avatar บนศาลา; ปุ่ม `👁️ ส่องผู้เล่นมุมใกล้ [V]` + `◀ ▶ 🏛️ กลับศาลา` เมื่อมีแมตช์สด
+- ศาลาสร้างใหม่จากโค้ดทุกเริ่มเซิร์ฟเวอร์ (`BuildTower`) — แก้รูปทรงที่ `LobbyTowerService.luau` ไม่ใช่ใน Studio
