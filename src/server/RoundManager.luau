@@ -437,7 +437,8 @@ local function setupParticipants(queueMatch: any?)
 		RoundManager._rotationOffset = 0
 	end
 
-	if #RoundManager._participants == 1 and RunService:IsStudio() and RoundManager._studioSoloEnabled then
+	if #RoundManager._participants == 1 and RoundManager._studioSoloEnabled then
+		RoundManager._studioSoloEnabled = false
 		local botCount = 2
 		if station and station.maxPlayers == 2 then
 			botCount = 1
@@ -1025,7 +1026,10 @@ function RoundManager.Start()
 	end)
 
 	RequestStudioSolo.OnServerEvent:Connect(function(player: Player)
-		if not RunService:IsStudio() then return end
+		if RoundManager._phase ~= "Lobby" then return end
+		if not RunService:IsStudio() and #Players:GetPlayers() >= (ArenaConfig.MinPlayersToStart or 2) then
+			return
+		end
 		local st, teamMap = LobbyTowerService.GetPlayerQueueSelection(player)
 		if st then
 			RoundManager._pendingQueueMatch = {
@@ -1489,7 +1493,7 @@ function RoundManager.Start()
 		if ready >= minP then
 			return true
 		end
-		if RunService:IsStudio() and RoundManager._studioSoloEnabled and ready >= 1 then
+		if RoundManager._studioSoloEnabled and ready >= 1 then
 			return true
 		end
 		return false

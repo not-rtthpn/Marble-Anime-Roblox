@@ -5,7 +5,6 @@
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local ArenaConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ArenaConfig"))
 local GachaConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GachaConfig"))
@@ -246,18 +245,6 @@ function PlayerDataService.Load(player: Player): Profile
 	end
 
 	local profile = normalizeProfile(loaded)
-	-- Studio playtest convenience: unlock all marbles for testing without affecting live players.
-	if RunService:IsStudio() then
-		for i = 1, #ArenaConfig.MarbleStyles do
-			local k = tostring(i)
-			profile.OwnedMarbles[k] = true
-			profile.MarbleLevels[k] = profile.MarbleLevels[k] or 1
-		end
-		profile.Coins = math.max(profile.Coins, 5000)
-		if loaded == nil and ArenaConfig.MarbleStyles[7] then
-			profile.EquippedStyle = 7
-		end
-	end
 	PlayerDataService._profiles[player] = profile
 	PlayerDataService._dirty[player] = false
 	PlayerDataService._loading[player] = nil

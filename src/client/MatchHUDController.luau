@@ -55,7 +55,15 @@ local STYLE_THAI_NAMES: { [string]: string } = {
 
 local _initialized = false
 local _root: Frame? = nil
+local _uiScale: UIScale? = nil
 local _topTurnBar: Frame? = nil
+
+local function getHudScale(): number
+	if not _uiScale and _root and _root.Parent then
+		_uiScale = _root.Parent:FindFirstChild("ResponsiveScale") :: UIScale?
+	end
+	return (_uiScale and _uiScale.Scale > 0) and _uiScale.Scale or 1
+end
 local _leftRoster: Frame? = nil
 local _skillPopover: Frame? = nil
 local _arcHolder: Frame? = nil
@@ -242,6 +250,7 @@ end
 function MatchHUDController.Init(screenGui: ScreenGui)
 	if _initialized then return end
 	_initialized = true
+	_uiScale = screenGui:FindFirstChild("ResponsiveScale") :: UIScale?
 
 	local root = Instance.new("Frame")
 	root.Name = "MatchHUDRoot"
@@ -1106,13 +1115,14 @@ function MatchHUDController.UpdateCurvedPower(
 
 	-- Project marble onto screen so the curved `(` arc hugs the left side of the marble!
 	if camera and marbleWorldPos then
-		local vp = camera.ViewportSize
+		local s = getHudScale()
+		local vp = camera.ViewportSize / s
 		local screenPt, onScreen = camera:WorldToViewportPoint(marbleWorldPos)
 		local targetPt: Vector2
 		if onScreen and screenPt.Z > 0 then
 			targetPt = Vector2.new(
-				math.clamp(screenPt.X, 295, math.max(300, vp.X - 180)),
-				math.clamp(screenPt.Y, 175, math.max(180, vp.Y - 130))
+				math.clamp(screenPt.X / s, 295, math.max(300, vp.X - 180)),
+				math.clamp(screenPt.Y / s, 175, math.max(180, vp.Y - 130))
 			)
 		else
 			targetPt = Vector2.new(vp.X * 0.5, vp.Y * 0.58)
@@ -1143,13 +1153,14 @@ end
 
 local function projectMarbleScreenPos(worldPos: Vector3?, camera: Camera?): Vector2
 	if camera then
-		local vp = camera.ViewportSize
+		local s = getHudScale()
+		local vp = camera.ViewportSize / s
 		if worldPos then
 			local pt, onScreen = camera:WorldToViewportPoint(worldPos)
 			if onScreen and pt.Z > 0 then
 				return Vector2.new(
-					math.clamp(pt.X, 120, math.max(125, vp.X - 120)),
-					math.clamp(pt.Y, 120, math.max(125, vp.Y - 110))
+					math.clamp(pt.X / s, 120, math.max(125, vp.X - 120)),
+					math.clamp(pt.Y / s, 120, math.max(125, vp.Y - 110))
 				)
 			end
 		end

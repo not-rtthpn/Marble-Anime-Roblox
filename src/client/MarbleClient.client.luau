@@ -199,6 +199,31 @@ screenGui.IgnoreGuiInset = true
 screenGui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 screenGui.Parent = playerGui
+
+local responsiveScale = Instance.new("UIScale")
+responsiveScale.Name = "ResponsiveScale"
+responsiveScale.Scale = 1
+responsiveScale.Parent = screenGui
+
+local function updateResponsiveScale()
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local vp = cam.ViewportSize
+	if vp.X <= 0 or vp.Y <= 0 then return end
+	responsiveScale.Scale = math.clamp(math.min(vp.X / 1100, vp.Y / 580), 0.58, 1.0)
+end
+updateResponsiveScale()
+if workspace.CurrentCamera then
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateResponsiveScale)
+end
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+	local cam = workspace.CurrentCamera
+	if cam then
+		updateResponsiveScale()
+		cam:GetPropertyChangedSignal("ViewportSize"):Connect(updateResponsiveScale)
+	end
+end)
+
 MatchHUDController.Init(screenGui)
 
 local function makeCorner(parent: Instance, radius: number)
@@ -831,7 +856,7 @@ local studioSoloBtn = UIKit.MakeToyButton({
 	size = UDim2.new(0, 272, 0, 46),
 	faceColor = T.ToyGreen,
 	lipColor = T.ToyGreenLip,
-	text = "เริ่มทดสอบคนเดียว (+บอท) [Studio]",
+	text = "เล่นกับบอท (1 คน + 2 บอท)",
 	textSize = 14,
 	radius = 12,
 	lipPx = 5,
@@ -840,9 +865,7 @@ local studioSoloBtn = UIKit.MakeToyButton({
 studioSoloBtn.Visible = false
 
 studioSoloBtn.Activated:Connect(function()
-	if RunService:IsStudio() then
-		RequestStudioSolo:FireServer()
-	end
+	RequestStudioSolo:FireServer()
 end)
 
 -- NDS-style Spectator Close-up Bar (Style A Classic Stud Toy)
@@ -1963,7 +1986,7 @@ GameStateUpdate.OnClientEvent:Connect(function(snapshot)
 	boardFrame.Visible = false
 	MatchHUDController.UpdateState(state, myKey, inMatchHud)
 	overviewBtn.Visible = (not inIntro) and (not inLobbyOrVote) and aliveParticipant
-	studioSoloBtn.Visible = RunService:IsStudio() and (state.phase == "Lobby")
+	studioSoloBtn.Visible = (state.phase == "Lobby") and (RunService:IsStudio() or #Players:GetPlayers() < (ArenaConfig.MinPlayersToStart or 2))
 	GachaUIController.SetLobbyMode((not inIntro) and (inLobbyOrVote or state.phase == "RoundEnd" or (not aliveParticipant)))
 	updateMapVoteUI()
 

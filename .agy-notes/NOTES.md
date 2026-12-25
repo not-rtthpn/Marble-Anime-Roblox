@@ -54,7 +54,7 @@
 ### D. กาชา, คลัง & เซฟข้อมูล
 - [x] ระบบกาชา `x1` (`150`) / `x5` (`700`), Rarity 4 ระดับ, Pity (`10/30`), คืนเหรียญซ้ำ `50%`, อัปเกรด `Lv.1–3`, Redeem Code (`WELCOME`, `MARBLE100`, `WAVE2`)
 - [x] **Cloud Save (`DataStoreService`) ใช้งานได้จริง:** เปิด Studio API Access แล้ว, key `"User_<userId>"` (รองรับ fallback `"u_<userId>"`), retry 3 รอบ, `BindToClose` รอ `6.0s`
-- [x] **[ชั่วคราวสำหรับเทสต์]** ใน `PlayerDataService` มีบล็อก `if RunService:IsStudio() then` ปลดล็อกทั้ง 14 ลูกแก้ว + เหรียญขั้นต่ำ `5000` (ต้องเอาออกเมื่อเทสต์จบ)
+- [x] **ลบบล็อกชั่วคราว `if RunService:IsStudio()` ใน `PlayerDataService` แล้ว (2026-12-25, Studio v84)** — ไม่มีปลดล็อก 14 ลูก/5,000 เหรียญค้างแล้ว
 
 ### E. UI, ประสิทธิภาพ & ล่าสุด
 - [x] รีดีไซน์ UI ทั้งเกมเป็น **Style A: Classic Stud Toy** (`UIKit.luau`, ไอคอน vector ไร้ emoji/tofu)
@@ -93,8 +93,13 @@
   - `MatchHUDController.luau`: `showSkillPopover` อ่านชื่อ/คำอธิบาย/คูลดาวน์จริงจาก `ArenaConfig.MarbleSkills` + `GachaConfig.GetMarbleMeta` + `GetEffectiveCooldown` (แก้ Wave 2 fallback เป็น `CrimsonDrive`)
   - `MarbleClient.client.luau`: ขยาย `HintPill` เป็น `410×28` และแก้ `refreshControlsText()` ให้บอกการดีด 2 จังหวะ Pangya ครบทุก input
   - **Verify Playtest (0 console error):** `HintLabel` = `'WASD เล็ง • กดค้าง Space ชาร์จ → ปล่อย → กด Space หยุดเข็ม'` (`textFits=true`, `bounds=278×12`), `MarbleSkillPopover` ของ `#12 Clear_Quartz` แสดง `ลูกปั่นมุดหลุม / ควอตซ์วิสัยทัศน์ • ★ หายาก • Lv.1 • คูลดาวน์ 2 ตา / เมื่อใกล้หลุมหรือศัตรูในระยะ 6.5 Stud จะมีแรงดึงโค้งเข้าเป้า`, `Marble_BOT_1` มี `IsHunter=true` จริง และรอบจบกลับ Lobby สะอาด (หมายเหตุ: ยังไม่ได้จับกราฟความหน่วงหลายเฟรมเพราะรอบจบก่อนช่วง sample และยังไม่ได้ลองกด `ChronoFreeze` สด)
+- [x] **ชุด B พร้อมเปิด Public (2026-12-25, Studio v84):**
+  - `RoundManager.luau`: เปิด `RequestStudioSolo` ให้ผู้เล่น Public ใช้ได้เมื่อในเซิร์ฟเวอร์มีคน `< MinPlayersToStart (2)` และเฉพาะตอน `Lobby`, ลบ guard `IsStudio()` ใน spawn bots / `hasEnoughPlayers`, และ reset `_studioSoloEnabled = false` ทันทีหลังเสกบอท
+  - `MarbleClient.client.luau`: เพิ่ม `UIScale` (`ResponsiveScale`) บน `ThaiMarbleHUD` (`clamp(min(vpX/1100, vpY/580), 0.58, 1.0)`), เปลี่ยนปุ่มเป็น `เล่นกับบอท (1 คน + 2 บอท)` และเปิดแสดงผลตอน `Lobby` เมื่ออยู่ Studio หรือคน `< 2`
+  - `MatchHUDController.luau`: ชดเชย `ResponsiveScale` ใน `WorldToViewportPoint` (`UpdatePowerArc`, `projectMarbleScreenPos`)
+  - `PlayerDataService.luau`: **ลบบล็อก `if RunService:IsStudio()`** ปลดล็อก 14 ลูก + 5,000 เหรียญ + unused `RunService` import แล้ว
+  - **Verify Playtest (0 console error):** Desktop `1350×588` → `Scale=1.000`, mobile math `667×375` → `Scale=0.606` (ทุกกรอบ `<= 354px`), ปุ่ม `เล่นกับบอท (1 คน + 2 บอท)` เข้าแมตช์เสก `Marble_1899332776`, `Marble_BOT_1`, `Marble_BOT_2` และ `_studioSoloEnabled` reset เป็น `false`
 - [ ] รับ feedback ความเร็วเข็ม/ความกว้างโซน `PangyaBar` และฟีลแรงเสียดทานใหม่หลังแก้ `grounded`/`isFlat`
 - [ ] (เลือกทำ) เพิ่ม `PangyaBar` ให้โต๊ะซ้อม `PracticeTableClient`
-- [ ] ชุด B (ก่อนเปิด Public): เพิ่มโหมดเล่นคนเดียวกับบอทสำหรับ Public + `UIScale` Responsive มือถือแคบ (iPhone SE) + เทสต์หลายคนจริง `2–6` คน
-- [ ] หลังเทสต์เสร็จ: **ลบบล็อก `RunService:IsStudio()` ปลดล็อก 14 ลูก + 5000 เหรียญ** ใน `PlayerDataService`
+- [ ] เทสต์หลายคนจริง `2–6` คน (Team Test กับ `chamontelascoop`) + เทสต์ภาพจริงบน Mobile Emulator (iPhone SE)
 - [ ] **File → Publish to Roblox** เมื่อพร้อมให้ผู้เล่นจริงเข้า
