@@ -213,7 +213,11 @@ local function showSkillPopover(entry: any, anchorY: number)
 	local skillId = tostring(entry.skillId or "CrimsonDrive")
 	local skillMap = ArenaConfig.MarbleSkills or {}
 	local skCfg = skillMap[styleName] or skillMap.CatsEye_Ruby
-	local info = SKILL_DESCRIPTIONS[skillId] or SKILL_DESCRIPTIONS.CrimsonDrive
+	local info = SKILL_DESCRIPTIONS[skillId]
+	local descText = (skCfg and skCfg.desc) or (info and info.desc) or ""
+	local baseCd = (skCfg and skCfg.cooldownTurns) or (info and info.cdTurns) or 2
+	local marbleLv = tonumber(entry.marbleLevel) or 1
+	local effCd = GachaConfig.GetEffectiveCooldown(baseCd, marbleLv)
 	local colArr = entry.color or { 0.95, 0.25, 0.28 }
 	local secArr = entry.secondaryColor or { 1, 0.95, 0.85 }
 	local colA = Color3.new(colArr[1], colArr[2], colArr[3])
@@ -221,15 +225,15 @@ local function showSkillPopover(entry: any, anchorY: number)
 
 	_popMarbleBg.BackgroundColor3 = colA
 	_popMarbleBand.BackgroundColor3 = colB
-	_popSkillName.Text = (skCfg and skCfg.thName) or info.title
+	_popSkillName.Text = (skCfg and skCfg.thName) or (info and info.title) or skillId
 	_popSkillName.TextColor3 = colA:Lerp(Color3.new(1, 1, 1), 0.35)
 
 	local meta = GachaConfig.GetMarbleMeta(tonumber(entry.styleIdx) or 1)
 	local rar = GachaConfig.GetRarityInfo(meta.rarity)
-	local marbleTh = STYLE_THAI_NAMES[styleName] or styleName
+	local marbleTh = (meta and meta.thName) or STYLE_THAI_NAMES[styleName] or styleName
 	_popMetaLbl.Text = string.format("%s • ★ %s • Lv.%d • คูลดาวน์ %d ตา",
-		marbleTh, rar.thName, tonumber(entry.marbleLevel) or 1, info.cdTurns)
-	_popDescLbl.Text = info.desc
+		marbleTh, rar.thName, marbleLv, effCd)
+	_popDescLbl.Text = descText
 
 	_skillPopover.Position = UDim2.new(0, 256, 0, math.clamp(anchorY, 64, 360))
 	_skillPopover.Visible = true

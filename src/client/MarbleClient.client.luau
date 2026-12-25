@@ -468,7 +468,7 @@ local hintPill = Instance.new("Frame")
 hintPill.Name = "HintPill"
 hintPill.AnchorPoint = Vector2.new(0.5, 1)
 hintPill.Position = UDim2.new(0.5, 0, 1, -12)
-hintPill.Size = UDim2.new(0, 300, 0, 28)
+hintPill.Size = UDim2.new(0, 410, 0, 28)
 hintPill.Parent = screenGui
 UIKit.StyleToyPanel(hintPill, T.SurfaceCream, 5, 2.0, T.SurfaceLip)
 
@@ -1438,13 +1438,13 @@ end
 local function refreshControlsText()
 	local pref = UserInputService.PreferredInput
 	if pref == Enum.PreferredInput.Touch then
-		hintLabel.Text = "ลากซ้าย-ขวา/ขึ้น-ลงเล็ง • กดค้างดีด"
+		hintLabel.Text = "ลากจอเล็ง • กดค้างชาร์จ → ปล่อย → แตะซ้ำหยุดเข็ม"
 	elseif pref == Enum.PreferredInput.Gamepad then
-		hintLabel.Text = "ดันสติ๊กเล็ง • กดค้าง R2/A เพื่อดีด"
+		hintLabel.Text = "ดันสติ๊กเล็ง • กดค้าง R2/A ชาร์จ → ปล่อย → กดซ้ำหยุดเข็ม"
 	elseif pref == Enum.PreferredInput.KeyboardAndMouse then
-		hintLabel.Text = "WASD เล็งทิศ/มุมหน้าลูก • กดค้าง Space ดีด"
+		hintLabel.Text = "WASD เล็ง • กดค้าง Space ชาร์จ → ปล่อย → กด Space หยุดเข็ม"
 	else
-		hintLabel.Text = "ลากจอเล็งทิศ/มุม • กดค้างดีด"
+		hintLabel.Text = "ลากจอเล็ง • กดค้างชาร์จ → ปล่อย → แตะซ้ำหยุดเข็ม"
 	end
 
 	if flickStep == "Accuracy" then

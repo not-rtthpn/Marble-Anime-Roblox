@@ -46,6 +46,7 @@ RoundManager._lagSubmitted = {}
 RoundManager._lagSinkOrder = {}
 RoundManager._lagSinkSeen = {}
 RoundManager._extraTurn = false
+RoundManager._chronoExtraTurn = false
 RoundManager._wasHunterAtTurnStart = false
 RoundManager._hunterHitThisTurn = false
 RoundManager._sankInHoleThisTurn = false
@@ -76,6 +77,7 @@ local function syncMarbleSkillAttrs(p: any)
 		m:SetAttribute("ArmedSkill", p.armedSkill or "")
 		m:SetAttribute("CurveSign", p.curveSign or 1)
 		m:SetAttribute("ShieldActive", p.shieldActive == true)
+		m:SetAttribute("IsHunter", p.isHunter == true)
 	end
 end
 
@@ -589,6 +591,7 @@ local function handleMarbleScored(marble: BasePart): boolean
 	if not active.isHunter then
 		active.isHunter = true
 		active.score += 1
+		syncMarbleSkillAttrs(active)
 		RoundManager._extraTurn = true
 		RoundManager._lastMessage = active.name .. " ลงหลุม! เป็นอี (+1 แต้ม, ดีดต่อ)"
 		if active.player and not active.isBot then
@@ -771,6 +774,7 @@ local function handleMarbleHit(m1: BasePart, m2: BasePart)
 		RoundManager._hunterHitThisTurn = true
 		if victim.isHunter then
 			victim.isHunter = false
+			syncMarbleSkillAttrs(victim)
 			RoundManager._extraTurn = true
 			RoundManager._lastMessage = active.name .. " ปลดอีของ " .. victim.name .. "! (ดีดต่อ)"
 			MarbleSFX:FireAllClients("Clink", victimPos)
@@ -871,6 +875,7 @@ local function handleMarbleHit(m1: BasePart, m2: BasePart)
 		end
 	elseif victim.isHunter then
 		victim.isHunter = false
+		syncMarbleSkillAttrs(victim)
 		RoundManager._extraTurn = true
 		RoundManager._lastMessage = active.name .. " ชนปลดอีของ " .. victim.name .. "!"
 		MarbleSFX:FireAllClients("Clink", victimPos)
@@ -947,6 +952,7 @@ local function computeLagTurnOrder()
 			if idx == 1 then
 				p.isHunter = true
 				p.score += 1
+				syncMarbleSkillAttrs(p)
 			end
 			table.insert(newOrder, p)
 		end
@@ -1276,6 +1282,7 @@ function RoundManager.Start()
 			end
 			RoundManager._chronoPauseUntil = os.clock() + 2.5
 			RoundManager._extraTurn = true
+			RoundManager._chronoExtraTurn = true
 			p.armedSkill = ""
 			p.skillCooldown = cdTurns
 			RoundManager._usedSkillThisTurn = true
@@ -1599,6 +1606,7 @@ function RoundManager.Start()
 		RoundManager._winnerName = nil
 		RoundManager._activeParticipant = nil
 		RoundManager._extraTurn = false
+		RoundManager._chronoExtraTurn = false
 		RoundManager._wasHunterAtTurnStart = false
 		RoundManager._hunterHitThisTurn = false
 		RoundManager._sankInHoleThisTurn = false
@@ -1766,6 +1774,7 @@ function RoundManager.Start()
 			RoundManager._activeParticipant = active
 			RoundManager._pendingFlick = nil
 			RoundManager._extraTurn = false
+			RoundManager._chronoExtraTurn = false
 			RoundManager._usedSkillThisTurn = false
 			RoundManager._wasHunterAtTurnStart = active.isHunter
 			RoundManager._hunterHitThisTurn = false
@@ -1974,6 +1983,7 @@ function RoundManager.Start()
 					MarblePhysicsService.SetMarbleHover(marble, false)
 					if active.isHunter then
 						active.isHunter = false
+						syncMarbleSkillAttrs(active)
 						RoundManager._lastMessage = active.name .. " หมดเวลา! หลุดสถานะอี (ต้องกลับมาลงหลุมใหม่)"
 					else
 						RoundManager._lastMessage = active.name .. " หมดเวลาเทิร์น"
@@ -2049,7 +2059,10 @@ function RoundManager.Start()
 			if RoundManager._wasHunterAtTurnStart and active.isHunter and not active.eliminated and not active.left then
 				if not RoundManager._hunterHitThisTurn and not RoundManager._sankInHoleThisTurn then
 					active.isHunter = false
-					RoundManager._extraTurn = false
+					syncMarbleSkillAttrs(active)
+					if not RoundManager._chronoExtraTurn then
+						RoundManager._extraTurn = false
+					end
 					RoundManager._lastMessage = active.name .. " ยิงพลาด! หลุดสถานะอี (ต้องกลับมาลงหลุมใหม่)"
 					broadcastState()
 					task.wait(0.75)
@@ -2059,6 +2072,7 @@ function RoundManager.Start()
 			winner = checkRoundWinner()
 			if winner == false and RoundManager._extraTurn and not active.eliminated and not active.left then
 				keepCurrent = true
+				RoundManager._chronoExtraTurn = false
 			end
 		end
 

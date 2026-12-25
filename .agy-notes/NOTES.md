@@ -82,12 +82,19 @@
 - **Overlay Lobby เต็มจอ:** ผู้ใช้อยากดูคนเล่นกันแบบ NDS → Rollback และสร้างศาลา 2 ชั้นแทน
 - **Wave 2 Sculta V1:** ดูไม่ออกว่ามาจากธีมไหน → ปั้นใหม่เป็น V2 จนชัดทั้ง 7 ชิ้น
 - **`IgnoreGuiInset = false` + `DeviceSafeInsets`:** ใน Roblox ทำให้ `ScreenInsets` ถูกบังคับกลับเป็น `CoreUISafeInsets` ดัน UI ลง `58px` และทำให้ `WorldToViewportPoint` เยื้อง → ต้องตั้ง `IgnoreGuiInset = true` ก่อน `ScreenInsets`
+- **แก้ `.Source` ใน Team Create แล้วกด Playtest ทันที:** Playtest ยังรันเวอร์ชันเก่า (ความยาวสคริปต์เดิม) ต้องกด `save_place` ก่อนเพื่อให้ Team Create flush สคริปต์ชุดใหม่เข้า Playtest
 
 ## 5. Next Steps / สิ่งที่ยังค้างอยู่
 - [x] **Save/Verify Playtest รอบ Priority 1 (2026-12-25):** Place บน Team Create เซฟล่าสุดแล้ว (`NotNeeded`), Playtest 0 runtime error — ยืนยัน Top HUD ชิดขอบบนไม่ชน Topbar ซ้าย (`StatusPill`, `TopTurnBar`, `LeftPlayerRoster`, `GachaTopBar`), `CurvedPowerArc` ตรงลูกแก้ว, `PangyaBarHolder` (`388×78`) ไม่ซ้อน `HintPill`, และสกิล Wave 2 ครบทั้ง 8 ตัว (`7..14`) โหลด `SkillModels` + `ViewportFrame` + Equip สดกลางแมตช์ผ่านหมด
-- [x] **Sync Studio → local `src/` + อัปเดต `AGENTS.md` + Commit/Push `origin/main` (2026-12-25):** ซิงก์ครบ 26 สคริปต์ (12 Server, 7 Shared, 7 Client) ตรงกับ Studio `Edit` 100%, อัปเดต `AGENTS.md` และ push ขึ้น `origin/main` แล้ว
-- [ ] รับ feedback ความเร็วเข็ม/ความกว้างโซน `PangyaBar` จากผู้ใช้ตอนเล่นมือจริง
-- [ ] (เลือกทำ) อัปเดต `hintLabel` ใน `MarbleClient` ให้บอกวิธีดีด 2 จังหวะ (ตอนนี้ยังขึ้น `WASD เล็งทิศ/มุมหน้าลูก • กดค้าง Space ดีด`) / เพิ่ม `PangyaBar` ให้โต๊ะซ้อม `PracticeTableClient`
-- [ ] เทสต์หลายคนจริง `2–6` คน (Team Test กับ `chamontelascoop`) + จอมือถือแคบ (เช่น iPhone SE)
+- [x] **Sync Studio → local `src/` + อัปเดต `AGENTS.md` + Commit/Push `origin/main` (2026-12-25):** ซิงก์ครบ 26 สคริปต์ (12 Server, 7 Shared, 7 Client) ตรงกับ Studio `Edit` 100%, อัปเดต `AGENTS.md` และ push ขึ้น `origin/main` แล้ว (`3f9c069`)
+- [x] **แก้บั๊กฐานรากชุด A (2026-12-25, Studio v83):**
+  - `MarblePhysicsService.luau`: ย้าย `local grounded, _, isFlat = getGroundInfo(pos)` ออกมาอยู่ระดับ loop เพื่อให้ custom drag + `slowTimer` ทำงานจริง
+  - `RoundManager.luau`: sync `IsHunter` attribute ลงบนลูกแก้วทุกจุดที่เปลี่ยน `.isHunter` (แก้ `AeroGyro` + VFX) และเพิ่ม `_chronoExtraTurn` กัน `ChronoFreeze` โดนล้างสิทธิ์ดีดซ้ำตอนเป็นอียิงพลาด
+  - `MatchHUDController.luau`: `showSkillPopover` อ่านชื่อ/คำอธิบาย/คูลดาวน์จริงจาก `ArenaConfig.MarbleSkills` + `GachaConfig.GetMarbleMeta` + `GetEffectiveCooldown` (แก้ Wave 2 fallback เป็น `CrimsonDrive`)
+  - `MarbleClient.client.luau`: ขยาย `HintPill` เป็น `410×28` และแก้ `refreshControlsText()` ให้บอกการดีด 2 จังหวะ Pangya ครบทุก input
+  - **Verify Playtest (0 console error):** `HintLabel` = `'WASD เล็ง • กดค้าง Space ชาร์จ → ปล่อย → กด Space หยุดเข็ม'` (`textFits=true`, `bounds=278×12`), `MarbleSkillPopover` ของ `#12 Clear_Quartz` แสดง `ลูกปั่นมุดหลุม / ควอตซ์วิสัยทัศน์ • ★ หายาก • Lv.1 • คูลดาวน์ 2 ตา / เมื่อใกล้หลุมหรือศัตรูในระยะ 6.5 Stud จะมีแรงดึงโค้งเข้าเป้า`, `Marble_BOT_1` มี `IsHunter=true` จริง และรอบจบกลับ Lobby สะอาด (หมายเหตุ: ยังไม่ได้จับกราฟความหน่วงหลายเฟรมเพราะรอบจบก่อนช่วง sample และยังไม่ได้ลองกด `ChronoFreeze` สด)
+- [ ] รับ feedback ความเร็วเข็ม/ความกว้างโซน `PangyaBar` และฟีลแรงเสียดทานใหม่หลังแก้ `grounded`/`isFlat`
+- [ ] (เลือกทำ) เพิ่ม `PangyaBar` ให้โต๊ะซ้อม `PracticeTableClient`
+- [ ] ชุด B (ก่อนเปิด Public): เพิ่มโหมดเล่นคนเดียวกับบอทสำหรับ Public + `UIScale` Responsive มือถือแคบ (iPhone SE) + เทสต์หลายคนจริง `2–6` คน
 - [ ] หลังเทสต์เสร็จ: **ลบบล็อก `RunService:IsStudio()` ปลดล็อก 14 ลูก + 5000 เหรียญ** ใน `PlayerDataService`
 - [ ] **File → Publish to Roblox** เมื่อพร้อมให้ผู้เล่นจริงเข้า

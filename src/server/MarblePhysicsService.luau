@@ -888,8 +888,8 @@ function MarblePhysicsService.Init()
 				end
 			end
 
+			local grounded, _, isFlat = getGroundInfo(pos)
 			if distToHole > 2.2 and vel.Y > 0.005 and vel.Y < 2.2 then
-				local grounded, _, isFlat = getGroundInfo(pos)
 				if grounded and isFlat then
 					vel = Vector3.new(vel.X, 0, vel.Z)
 					marble.AssemblyLinearVelocity = vel
