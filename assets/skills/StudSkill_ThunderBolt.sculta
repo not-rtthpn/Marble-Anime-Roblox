@@ -1,0 +1,114 @@
+# StudSkill_ThunderBolt (Storm_Cobalt - ThunderFlash / Demon Slayer Thunder Breathing 1st Form)
+sr = 0.050
+sh = 0.042
+
+def stud_z(x, y, ztop) = cyl(sr, sh, segs=16, at=(x, y, ztop + sh / 2 - 0.008))
+
+# 1. Front Electric Shock-Dash Ring (5 radial studs; top & sides open for mounts)
+_ring_studs = [
+  cyl(0.048, 0.056, segs=12)
+  | rot(0, 90, 0)
+  | move(0.67, 0.36, 0)
+  | rot(0, a, 0)
+  for a in [45, 90, 135, 225, 315]
+]
+
+shock_ring = (
+  pipe(0.66, 0.54, 0.12, segs=16)
+  | rot(90, 0, 0)
+  | move(0, 0.36, 0)
+)
+  | add(_ring_studs)
+  | mat("shock_cyan_white", color=(0.86, 0.97, 1.0), emissive=(0.22, 0.78, 1.0), emissive_strength=1.2, roughness=0.20, metallic=0.10)
+
+# 2. Storm-Cobalt Katana Sheaths + Ring Collar + Lightning Outrigger Mount
+def make_cobalt_guard(s) = (
+  box(0.20, 0.26, 0.26, at=(s * 0.77,  0.32,  0.00))
+  | add(box(0.22, 0.44, 0.22, at=(s * 0.71,  0.02, -0.03)))
+  | add(box(0.20, 0.44, 0.18, at=(s * 0.77, -0.34, -0.07)))
+  | add(box(0.20, 0.20, 0.22, at=(s * 0.85,  0.04,  0.04)))
+  | add([
+      stud_z(s * 0.77,  0.32, 0.13),
+      stud_z(s * 0.71,  0.11, 0.08),
+      stud_z(s * 0.71, -0.09, 0.08),
+      stud_z(s * 0.77, -0.26, 0.02),
+      stud_z(s * 0.77, -0.45, 0.02)
+    ])
+  | mat("storm_cobalt", color=(0.12, 0.26, 0.56), roughness=0.32, metallic=0.16)
+)
+
+# 3. Hexagonal Golden Handguards (Tsuba) + Unsheathed Forward Stud Katana Blade Fangs
+def make_tsuba(s) = (
+  cyl(0.165, 0.06, segs=6, axis=y, at=(s * 0.77, 0.49, 0.00))
+  | mat("tsuba_gold", color=(0.96, 0.76, 0.16), roughness=0.24, metallic=0.48)
+)
+
+def make_katana_fang(s) = (
+  box(0.10, 0.26, 0.16, at=(s * 0.77, 0.66, -0.01))
+  | add(box(0.08, 0.22, 0.11, at=(s * 0.75, 0.83, -0.025)))
+  | add([
+      stud_z(s * 0.77, 0.64, 0.07),
+      stud_z(s * 0.75, 0.84, 0.03)
+    ])
+  | mat("nichirin_steel", color=(0.82, 0.91, 1.0), roughness=0.18, metallic=0.68)
+)
+
+# 4. Rear Electric Cyan Spark Thrusters
+def make_spark_jet(s) = (
+  cyl(0.068, 0.18, segs=12, axis=y, at=(s * 0.77, -0.66, -0.07))
+  | add(cyl(0.042, 0.14, segs=12, axis=y, at=(s * 0.77, -0.80, -0.07)))
+  | mat("electric_cyan", color=(0.22, 0.88, 1.0), emissive=(0.10, 0.70, 1.0), emissive_strength=2.2, roughness=0.18)
+)
+
+# 5. Bold Zigzag Golden Stud Lightning Bolts (seated on Outrigger Mount)
+def make_thunder_bolt(s) = (
+  box(0.16, 0.36, 0.14, at=(s * 0.93,  0.56, 0.23))
+  | add(box(0.24, 0.28, 0.16, at=(s * 1.05,  0.34, 0.25)))
+  | add(box(0.22, 0.28, 0.18, at=(s * 1.19,  0.16, 0.27)))
+  | add(box(0.38, 0.20, 0.16, at=(s * 1.03,  0.05, 0.24)))
+  | add(box(0.22, 0.32, 0.18, at=(s * 0.96, -0.14, 0.27)))
+  | add(box(0.22, 0.36, 0.16, at=(s * 1.11, -0.38, 0.30)))
+  | add(box(0.16, 0.34, 0.13, at=(s * 1.24, -0.65, 0.33)))
+  | add([
+      stud_z(s * 0.93,  0.63, 0.30),
+      stud_z(s * 0.93,  0.46, 0.30),
+      stud_z(s * 1.05,  0.34, 0.33),
+      stud_z(s * 1.19,  0.17, 0.36),
+      stud_z(s * 0.96,  0.05, 0.32),
+      stud_z(s * 0.96, -0.15, 0.36),
+      stud_z(s * 1.11, -0.38, 0.38),
+      stud_z(s * 1.24, -0.67, 0.395)
+    ])
+  | mat("thunder_yellow", color=(1.0, 0.82, 0.10), emissive=(1.0, 0.64, 0.04), emissive_strength=1.5, roughness=0.22, metallic=0.10)
+)
+
+# 6. Top Dorsal Saddle + Stepped Golden Thunder Crest (docked onto top of shock_ring)
+crest_mount = (
+  box(0.22, 0.22, 0.14, at=(0, 0.36, 0.74))
+  | add(stud_z(0, 0.36, 0.81))
+  | mat("storm_cobalt", color=(0.12, 0.26, 0.56), roughness=0.32, metallic=0.16)
+)
+
+thunder_crest = (
+  box(0.16, 0.38, 0.16, at=(0,  0.05, 0.76))
+  | add(box(0.14, 0.38, 0.16, at=(0, -0.22, 0.85)))
+  | add(box(0.11, 0.32, 0.14, at=(0, -0.48, 0.93)))
+  | add([
+      stud_z(0,  0.14, 0.84),
+      stud_z(0, -0.04, 0.84),
+      stud_z(0, -0.26, 0.93),
+      stud_z(0, -0.50, 1.00)
+    ])
+  | mat("crest_gold", color=(1.0, 0.86, 0.20), emissive=(1.0, 0.70, 0.08), emissive_strength=1.3, roughness=0.24, metallic=0.15)
+)
+
+cobalt_guard_l = make_cobalt_guard(-1)
+cobalt_guard_r = make_cobalt_guard(1)
+tsuba_l = make_tsuba(-1)
+tsuba_r = make_tsuba(1)
+katana_fang_l = make_katana_fang(-1)
+katana_fang_r = make_katana_fang(1)
+spark_jet_l = make_spark_jet(-1)
+spark_jet_r = make_spark_jet(1)
+thunder_bolt_l = make_thunder_bolt(-1)
+thunder_bolt_r = make_thunder_bolt(1)

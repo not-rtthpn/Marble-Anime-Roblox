@@ -1,0 +1,113 @@
+# StudSkill_GyroLens V2 (Clear_Quartz - AeroGyro / Blue Lock Jigsaw Puzzle Pieces + Broken Ego Chains + Pentagon)
+sr = 0.050
+sh = 0.042
+
+def stud_z(x, y, ztop) = cyl(sr, sh, segs=16, at=(x, y, ztop + sh / 2 - 0.008))
+def stud_x(s, xface, y, z) = cyl(sr, sh, segs=16, axis=x, at=(xface + s * (sh / 2 - 0.008), y, z))
+def stud_y(s, x, yface, z) = cyl(sr, sh, segs=16, axis=y, at=(x, yface + s * (sh / 2 - 0.008), z))
+
+# 1. Rear Upright Soccer Pentagon Frame (y = -0.82..-0.70, peak pointing +Z)
+ego_pentagon_back = (
+  (
+    pipe(0.66, 0.44, 0.12, segs=5)
+    | rot(0, 0, 90)
+    | rot(90, 0, 0)
+    | move(0, -0.76, 0.14)
+  )
+  | add(stud_z(0, -0.76, 0.80))
+  | mat("ego_navy_iron", color=(0.10, 0.15, 0.26), roughness=0.30, metallic=0.42)
+)
+
+# 2. Hollow Interlocked Broken Iron Chain Arms wrapping Left & Right (outer face at |x| = 0.88)
+def make_chain_arm(s) = (
+  box(0.24, 0.12, 0.12, at=(s * 0.58, -0.64, 0.26))
+  | add(
+      box(0.14, 0.46, 0.28, at=(s * 0.70, -0.40, 0.20))
+      | cut(box(0.30, 0.26, 0.10, at=(s * 0.70, -0.40, 0.20)))
+    )
+  | add(
+      box(0.24, 0.52, 0.14, at=(s * 0.76, 0.02, 0.10))
+      | cut(box(0.08, 0.28, 0.30, at=(s * 0.76, 0.02, 0.10)))
+    )
+  | add(box(0.12, 0.34, 0.12, at=(s * 0.72, 0.41, 0.04)))
+  | add([
+      stud_z(s * 0.70, -0.40, 0.34),
+      stud_z(s * 0.82,  0.18, 0.17),
+      stud_z(s * 0.72,  0.48, 0.10)
+    ])
+  | mat("chain_gunmetal", color=(0.16, 0.20, 0.28), roughness=0.28, metallic=0.52)
+)
+chain_arm_l = make_chain_arm(-1)
+chain_arm_r = make_chain_arm(1)
+
+# 3. Iconic 3D Jigsaw Puzzle Pieces with Tabs, Cut-Out Sockets & Classic Studs
+puzzle_left = (
+  (
+    box(0.09, 0.46, 0.46, at=(-0.925, 0.04, 0.24))
+    | add(box(0.09, 0.10, 0.08, at=(-0.925, 0.04, 0.49)))
+    | add(cyl(0.095, 0.09, segs=16, axis=x, at=(-0.925, 0.04, 0.56)))
+    | add(box(0.09, 0.08, 0.10, at=(-0.925, 0.29, 0.24)))
+    | add(cyl(0.095, 0.09, segs=16, axis=x, at=(-0.925, 0.36, 0.24)))
+    | cut(box(0.24, 0.10, 0.09, at=(-0.925, -0.16, 0.26)))
+    | cut(cyl(0.085, 0.24, segs=16, axis=x, at=(-0.925, -0.08, 0.26)))
+  )
+  | add([
+      stud_x(-1, -0.97,  0.15, 0.36),
+      stud_x(-1, -0.97,  0.15, 0.12),
+      stud_x(-1, -0.97, -0.11, 0.11)
+    ])
+  | mat("metavision_cyan", color=(0.14, 0.86, 1.0), emissive=(0.06, 0.70, 1.0), emissive_strength=2.1, roughness=0.16)
+)
+
+puzzle_right = (
+  (
+    box(0.09, 0.46, 0.46, at=(0.925, -0.02, 0.28))
+    | add(box(0.09, 0.10, 0.08, at=(0.925, -0.02, 0.53)))
+    | add(cyl(0.095, 0.09, segs=16, axis=x, at=(0.925, -0.02, 0.60)))
+    | add(box(0.09, 0.08, 0.10, at=(0.925, -0.27, 0.28)))
+    | add(cyl(0.095, 0.09, segs=16, axis=x, at=(0.925, -0.34, 0.28)))
+    | cut(box(0.24, 0.10, 0.09, at=(0.925, 0.18, 0.32)))
+    | cut(cyl(0.085, 0.24, segs=16, axis=x, at=(0.925, 0.10, 0.32)))
+  )
+  | add([
+      stud_x(1, 0.97, -0.13, 0.40),
+      stud_x(1, 0.97, -0.13, 0.16),
+      stud_x(1, 0.97,  0.13, 0.15)
+    ])
+  | mat("ego_mint_neon", color=(0.22, 0.98, 0.72), emissive=(0.08, 0.82, 0.52), emissive_strength=1.9, roughness=0.18)
+)
+
+puzzle_back_top = (
+  (
+    box(0.46, 0.09, 0.46, at=(0.22, -0.865, 0.56))
+    | add(box(0.08, 0.09, 0.10, at=(0.47, -0.865, 0.56)))
+    | add(cyl(0.095, 0.09, segs=16, axis=y, at=(0.54, -0.865, 0.56)))
+    | add(box(0.10, 0.09, 0.08, at=(0.22, -0.865, 0.81)))
+    | add(cyl(0.095, 0.09, segs=16, axis=y, at=(0.22, -0.865, 0.88)))
+    | cut(box(0.10, 0.24, 0.09, at=(0.02, -0.865, 0.56)))
+    | cut(cyl(0.085, 0.24, segs=16, axis=y, at=(0.10, -0.865, 0.56)))
+  )
+  | add([
+      stud_y(-1, 0.33, -0.91, 0.68),
+      stud_y(-1, 0.33, -0.91, 0.44),
+      stud_y(-1, 0.09, -0.91, 0.41)
+    ])
+  | mat("bluelock_cobalt", color=(0.14, 0.42, 1.0), emissive=(0.06, 0.26, 0.92), emissive_strength=1.7, roughness=0.20)
+)
+
+# 4. Front Metavision Target Crosshair Eye Ring (y = +0.58..+0.66)
+metavision_reticle = (
+  (pipe(0.36, 0.25, 0.08, segs=16) | rot(90, 0, 0) | move(0, 0.62, 0.04))
+  | add(box(0.33, 0.08, 0.08, at=(-0.495, 0.54, 0.04)))
+  | add(box(0.33, 0.08, 0.08, at=( 0.495, 0.54, 0.04)))
+  | add(box(0.06, 0.08, 0.13, at=( 0.00,  0.62, 0.24)))
+  | add(box(0.06, 0.08, 0.13, at=( 0.00,  0.62, -0.16)))
+  | add(box(0.13, 0.08, 0.06, at=(-0.20,  0.62, 0.04)))
+  | add(box(0.13, 0.08, 0.06, at=( 0.20,  0.62, 0.04)))
+  | add([
+      stud_z(-0.48, 0.54, 0.08),
+      stud_z( 0.48, 0.54, 0.08),
+      stud_z( 0.00, 0.62, 0.40)
+    ])
+  | mat("metavision_cyan", color=(0.18, 0.92, 1.0), emissive=(0.10, 0.78, 1.0), emissive_strength=2.3, roughness=0.14)
+)

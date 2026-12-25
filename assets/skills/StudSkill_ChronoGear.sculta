@@ -1,0 +1,76 @@
+# StudSkill_ChronoGear V2 (Solar_Clockwork - ChronoFreeze / Double-Sided Giant Upright Clock + 6 Frozen Throwing Knives)
+sr = 0.050
+sh = 0.042
+
+def stud_z(x, y, ztop) = cyl(sr, sh, segs=16, at=(x, y, ztop + sh / 2 - 0.008))
+def stud_y(s, x, yface, z) = cyl(sr, sh, segs=16, axis=y, at=(x, yface + s * (sh / 2 - 0.008), z))
+
+# 1. Giant Upright Golden Pocket-Watch Bezel + Top Crown Winder (double-sided hour studs)
+_hour_studs_f = [
+  stud_y(1, 0.76 * cos(a * pi / 180), -0.70, 0.28 + 0.76 * sin(a * pi / 180))
+  for a in [30, 60, 90, 120, 150, 210, 240, 270, 300, 330]
+]
+_hour_studs_b = [
+  stud_y(-1, 0.76 * cos(a * pi / 180), -0.84, 0.28 + 0.76 * sin(a * pi / 180))
+  for a in [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]
+]
+giant_clock_bezel = (
+  (pipe(0.84, 0.68, 0.14, segs=12) | rot(90, 0, 0) | move(0, -0.77, 0.28))
+  | add(box(0.18, 0.12, 0.12, at=(0, -0.77, 1.15)))
+  | add(box(0.34, 0.12, 0.12, at=(0, -0.77, 1.25)))
+  | add(stud_z(0, -0.77, 1.31))
+  | add(_hour_studs_f)
+  | add(_hour_studs_b)
+  | mat("the_world_gold", color=(0.96, 0.78, 0.18), roughness=0.22, metallic=0.58)
+)
+
+# 2. Upright Obsidian Clock Dial Plate + Double-Sided Glowing Emerald Frozen Hands
+giant_clock_face = (
+  cyl(0.68, 0.08, segs=12, axis=y, at=(0, -0.78, 0.28))
+  | mat("clock_obsidian", color=(0.10, 0.11, 0.15), roughness=0.34, metallic=0.18)
+)
+
+def make_clock_hands(sy, yc, ang) = (
+  cyl(0.11, 0.06, segs=12, axis=y, at=(0, yc, 0.28))
+  | add(box(0.09, 0.06, 0.54, at=(0, yc, 0.55)))
+  | add(box(0.09, 0.06, 0.36, at=(0, 0, 0.18)) | rot(0, ang, 0) | move(0, yc, 0.28))
+  | add(stud_y(sy, 0, yc + sy * 0.03, 0.28))
+  | mat("timestop_emerald", color=(0.16, 0.94, 0.52), emissive=(0.06, 0.78, 0.38), emissive_strength=2.2, roughness=0.16)
+)
+clock_hands_front = make_clock_hands(1, -0.71, 55)
+clock_hands_back  = make_clock_hands(-1, -0.85, -55)
+
+# 3. Twin Emerald Time-Ripple Suspension Rails holding the 6 Frozen Knives
+def make_timestop_rail(s) = (
+  box(0.10, 0.62, 0.10, at=(s * 0.76, -0.39, 0.28))
+  | add(box(0.10, 0.10, 0.58, at=(s * 0.76, -0.13, 0.24)))
+  | add(box(0.10, 0.12, 0.10, at=(s * 0.76, -0.08, 0.48)))
+  | add(box(0.28, 0.10, 0.10, at=(s * 0.85, -0.20, 0.24)))
+  | add(box(0.10, 0.14, 0.10, at=(s * 0.76, -0.06, 0.00)))
+  | add(stud_z(s * 0.88, -0.20, 0.29))
+  | mat("timestop_emerald", color=(0.16, 0.94, 0.52), emissive=(0.06, 0.72, 0.36), emissive_strength=1.8, roughness=0.18)
+)
+timestop_rail_l = make_timestop_rail(-1)
+timestop_rail_r = make_timestop_rail(1)
+
+# 4. Six Frozen Mid-Air Classic-Stud Throwing Knives (3 Left, 3 Right, pointing +Y)
+def make_throwing_knife(xk, y0, zk) = (
+  box(0.08, 0.22, 0.09, at=(xk, y0 + 0.11, zk))
+  | add(box(0.18, 0.06, 0.15, at=(xk, y0 + 0.23, zk)))
+  | add(box(0.06, 0.24, 0.13, at=(xk, y0 + 0.37, zk)))
+  | add(box(0.05, 0.18, 0.09, at=(xk, y0 + 0.56, zk - 0.01)))
+  | add(box(0.04, 0.14, 0.05, at=(xk, y0 + 0.71, zk - 0.02)))
+  | add([
+      stud_z(xk, y0 + 0.10, zk + 0.045),
+      stud_z(xk, y0 + 0.36, zk + 0.065)
+    ])
+  | mat("knife_silver_steel", color=(0.84, 0.89, 0.96), roughness=0.18, metallic=0.72)
+)
+
+knife_l_top = make_throwing_knife(-0.76, -0.02, 0.48)
+knife_l_mid = make_throwing_knife(-0.94, -0.15, 0.24)
+knife_l_bot = make_throwing_knife(-0.76,  0.01, 0.00)
+
+knife_r_top = make_throwing_knife( 0.76, -0.02, 0.48)
+knife_r_mid = make_throwing_knife( 0.94, -0.15, 0.24)
+knife_r_bot = make_throwing_knife( 0.76,  0.01, 0.00)

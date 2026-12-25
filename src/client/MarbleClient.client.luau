@@ -21,9 +21,14 @@ local ActivateSkill = Remotes:WaitForChild("ActivateSkill")
 local ArenaConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ArenaConfig"))
 local StudFlickHands = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("StudFlickHands"))
 local StudHeart = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("StudHeart"))
+local StudExclamation = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("StudExclamation"))
 local SkillModels = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SkillModels"))
 local FightIntroController = require(script.Parent:WaitForChild("FightIntroController"))
 local MarbleVFXController = require(script.Parent:WaitForChild("MarbleVFXController"))
+local GachaUIController = require(script.Parent:WaitForChild("GachaUIController"))
+local UIKit = require(script.Parent:WaitForChild("UIKit"))
+local T = UIKit.Theme
+local MatchHUDController = require(script.Parent:WaitForChild("MatchHUDController"))
 
 pcall(function()
 	SoundService.DefaultListenerLocation = Enum.ListenerLocation.Camera
@@ -81,9 +86,9 @@ local clinkHardIdx = 0
 local clinkLightIdx = 0
 local sfxRng = Random.new()
 
-MarbleSFX.OnClientEvent:Connect(function(sfxName: string, _pos: Vector3?, impactSpeed: number?)
+MarbleSFX.OnClientEvent:Connect(function(sfxName: string, _pos: Vector3?, extra: any)
 	if sfxName == "Clink" then
-		local speed = (type(impactSpeed) == "number") and impactSpeed or 26
+		local speed = (type(extra) == "number") and extra or 26
 		local ap: AudioPlayer
 		local vol: number
 		local pitch: number
@@ -112,6 +117,18 @@ MarbleSFX.OnClientEvent:Connect(function(sfxName: string, _pos: Vector3?, impact
 	local ap = sfxPlayers[sfxName]
 	if ap then
 		pcall(function()
+			if sfxName == "Flick" then
+				if extra == "Perfect" then
+					ap.PlaybackSpeed = 1.14
+					ap.Volume = 0.62
+				elseif extra == "Slip" then
+					ap.PlaybackSpeed = 0.85
+					ap.Volume = 0.36
+				else
+					ap.PlaybackSpeed = 1.0
+					ap.Volume = 0.45
+				end
+			end
 			ap.TimePosition = 0
 			ap:Play()
 		end)
@@ -166,6 +183,8 @@ MarbleVFX.OnClientEvent:Connect(function(kind: string, pos: Vector3, payload: an
 		end
 	elseif kind == "Skill" then
 		MarbleVFXController.PlaySkillVFX(pos, payload)
+	elseif kind == "FlickLaunch" then
+		MarbleVFXController.PlayFlickLaunch(pos, payload)
 	end
 end)
 
@@ -176,10 +195,11 @@ if oldGui then oldGui:Destroy() end
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "ThaiMarbleHUD"
 screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
 screenGui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
-screenGui.IgnoreGuiInset = false
 screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 screenGui.Parent = playerGui
+MatchHUDController.Init(screenGui)
 
 local function makeCorner(parent: Instance, radius: number)
 	local c = Instance.new("UICorner")
@@ -199,24 +219,35 @@ end
 local statusFrame = Instance.new("Frame")
 statusFrame.Name = "StatusPill"
 statusFrame.AnchorPoint = Vector2.new(0.5, 0)
-statusFrame.Position = UDim2.new(0.5, 0, 0, 10)
-statusFrame.Size = UDim2.new(0, 390, 0, 62)
-statusFrame.BackgroundColor3 = Color3.fromRGB(28, 24, 20)
-statusFrame.BackgroundTransparency = 0.2
+statusFrame.Position = UDim2.new(0.5, 0, 0, 4)
+statusFrame.Size = UDim2.new(0, 398, 0, 62)
+statusFrame.ClipsDescendants = true
 statusFrame.Parent = screenGui
-makeCorner(statusFrame, 14)
-makeStroke(statusFrame, Color3.fromRGB(235, 198, 128), 2, 0.25)
+UIKit.StyleToyPanel(statusFrame, T.SurfaceCream, 5, 2.4, T.SurfaceLip)
+
+local statusTopBar = Instance.new("Frame")
+statusTopBar.Name = "TopStrip"
+statusTopBar.Size = UDim2.new(1, 0, 0, 26)
+statusTopBar.BackgroundColor3 = T.HeaderRed
+statusTopBar.BorderSizePixel = 0
+statusTopBar.ZIndex = statusFrame.ZIndex
+statusTopBar.Parent = statusFrame
+UIKit.Corner(statusTopBar, 11)
+UIKit.AddStudPattern(statusTopBar, Color3.new(1, 1, 1), 1, 14)
 
 local roundTitle = Instance.new("TextLabel")
 roundTitle.Name = "RoundTitle"
-roundTitle.Position = UDim2.new(0, 12, 0, 6)
+roundTitle.Position = UDim2.new(0, 12, 0, 2)
 roundTitle.Size = UDim2.new(1, -86, 0, 22)
 roundTitle.BackgroundTransparency = 1
-roundTitle.Font = Enum.Font.GothamBold
-roundTitle.TextSize = 16
-roundTitle.TextColor3 = Color3.fromRGB(255, 224, 140)
+roundTitle.Font = Enum.Font.GothamBlack
+roundTitle.TextSize = 14
+roundTitle.TextColor3 = T.TextLight
+roundTitle.TextStrokeColor3 = T.Outline
+roundTitle.TextStrokeTransparency = 0.25
 roundTitle.TextXAlignment = Enum.TextXAlignment.Left
 roundTitle.Text = "รอบที่ 1 • รอเริ่ม"
+roundTitle.ZIndex = 2
 roundTitle.Parent = statusFrame
 
 local phaseDesc = Instance.new("TextLabel")
@@ -224,46 +255,52 @@ phaseDesc.Name = "PhaseDesc"
 phaseDesc.Position = UDim2.new(0, 12, 0, 30)
 phaseDesc.Size = UDim2.new(1, -86, 0, 24)
 phaseDesc.BackgroundTransparency = 1
-phaseDesc.Font = Enum.Font.GothamMedium
-phaseDesc.TextSize = 13
-phaseDesc.TextColor3 = Color3.fromRGB(245, 242, 235)
+phaseDesc.Font = Enum.Font.GothamBold
+phaseDesc.TextSize = 12
+phaseDesc.TextColor3 = T.TextLight
 phaseDesc.TextXAlignment = Enum.TextXAlignment.Left
 phaseDesc.TextTruncate = Enum.TextTruncate.AtEnd
 phaseDesc.Text = "เตรียมพร้อม..."
+phaseDesc.ZIndex = 2
 phaseDesc.Parent = statusFrame
 
 local timerBadge = Instance.new("TextLabel")
 timerBadge.Name = "TimerBadge"
 timerBadge.AnchorPoint = Vector2.new(1, 0.5)
-timerBadge.Position = UDim2.new(1, -10, 0.5, 0)
-timerBadge.Size = UDim2.new(0, 60, 0, 42)
-timerBadge.BackgroundColor3 = Color3.fromRGB(58, 48, 36)
+timerBadge.Position = UDim2.new(1, -10, 0.5, -1)
+timerBadge.Size = UDim2.new(0, 58, 0, 42)
+timerBadge.BackgroundColor3 = T.ToyYellow
 timerBadge.Font = Enum.Font.GothamBlack
-timerBadge.TextSize = 20
-timerBadge.TextColor3 = Color3.fromRGB(255, 255, 255)
+timerBadge.TextSize = 21
+timerBadge.TextColor3 = T.TextDark
 timerBadge.Text = "10"
+timerBadge.ZIndex = 3
 timerBadge.Parent = statusFrame
-makeCorner(timerBadge, 10)
+UIKit.StyleToyPanel(timerBadge, T.ToyYellow, 10, 2.4, T.ToyYellowLip)
+UIKit.AddGloss(timerBadge, 10, 0.72)
 
 local hunterBanner = Instance.new("TextLabel")
 hunterBanner.Name = "HunterBanner"
 hunterBanner.AnchorPoint = Vector2.new(0.5, 0)
-hunterBanner.Position = UDim2.new(0.5, 0, 0, 78)
-hunterBanner.Size = UDim2.new(0, 320, 0, 28)
-hunterBanner.BackgroundColor3 = Color3.fromRGB(215, 58, 42)
+hunterBanner.Position = UDim2.new(0.5, 0, 0, 96)
+hunterBanner.Size = UDim2.new(0, 326, 0, 30)
+hunterBanner.BackgroundColor3 = T.HeaderRed
 hunterBanner.Font = Enum.Font.GothamBlack
 hunterBanner.TextSize = 13
-hunterBanner.TextColor3 = Color3.fromRGB(255, 255, 255)
+hunterBanner.TextColor3 = T.TextLight
+hunterBanner.TextStrokeColor3 = T.Outline
+hunterBanner.TextStrokeTransparency = 0.25
 hunterBanner.Text = "เป็นอี! ไล่ยิงคนอื่น (พลาด = ต้องลงหลุมใหม่)"
 hunterBanner.Visible = false
 hunterBanner.Parent = screenGui
-makeCorner(hunterBanner, 8)
+UIKit.StyleToyPanel(hunterBanner, T.HeaderRed, 9, 2.4, T.HeaderRedLip)
+UIKit.AddGloss(hunterBanner, 9, 0.74)
 
 -- Personal Frameless 3D Stud Hearts (visible when alive and NOT hunter)
 local heartsHud = Instance.new("Frame")
 heartsHud.Name = "HeartsHUD"
 heartsHud.AnchorPoint = Vector2.new(0.5, 0)
-heartsHud.Position = UDim2.new(0.5, 0, 0, 74)
+heartsHud.Position = UDim2.new(0.5, 0, 0, 94)
 heartsHud.Size = UDim2.new(0, 154, 0, 44)
 heartsHud.BackgroundTransparency = 1
 heartsHud.BorderSizePixel = 0
@@ -306,24 +343,33 @@ end
 local boardFrame = Instance.new("Frame")
 boardFrame.Name = "Scoreboard"
 boardFrame.AnchorPoint = Vector2.new(1, 0)
-boardFrame.Position = UDim2.new(1, -12, 0, 10)
-boardFrame.Size = UDim2.new(0, 200, 0, 130)
-boardFrame.BackgroundColor3 = Color3.fromRGB(28, 24, 20)
-boardFrame.BackgroundTransparency = 0.25
+boardFrame.Position = UDim2.new(1, -12, 0, 6)
+boardFrame.Size = UDim2.new(0, 206, 0, 130)
+boardFrame.ClipsDescendants = true
 boardFrame.Visible = false
 boardFrame.Parent = screenGui
-makeCorner(boardFrame, 12)
-makeStroke(boardFrame, Color3.fromRGB(255, 255, 255), 1, 0.78)
+UIKit.StyleToyPanel(boardFrame, T.SurfaceCream, 5, 2.2, T.SurfaceLip)
+
+local boardTop = Instance.new("Frame")
+boardTop.Size = UDim2.new(1, 0, 0, 24)
+boardTop.BackgroundColor3 = T.ToyBlue
+boardTop.BorderSizePixel = 0
+boardTop.Parent = boardFrame
+UIKit.Corner(boardTop, 10)
+UIKit.AddStudPattern(boardTop, Color3.new(1, 1, 1), 1, 8)
 
 local boardHeader = Instance.new("TextLabel")
-boardHeader.Position = UDim2.new(0, 10, 0, 4)
+boardHeader.Position = UDim2.new(0, 10, 0, 2)
 boardHeader.Size = UDim2.new(1, -20, 0, 20)
 boardHeader.BackgroundTransparency = 1
-boardHeader.Font = Enum.Font.GothamBold
-boardHeader.TextSize = 12
-boardHeader.TextColor3 = Color3.fromRGB(235, 210, 160)
+boardHeader.Font = Enum.Font.GothamBlack
+boardHeader.TextSize = 11
+boardHeader.TextColor3 = T.TextLight
+boardHeader.TextStrokeColor3 = T.Outline
+boardHeader.TextStrokeTransparency = 0.3
 boardHeader.TextXAlignment = Enum.TextXAlignment.Left
 boardHeader.Text = "ลำดับ • เหลือคนสุดท้ายชนะ"
+boardHeader.ZIndex = 2
 boardHeader.Parent = boardFrame
 
 local boardList = Instance.new("Frame")
@@ -348,7 +394,7 @@ powerContainer.BorderSizePixel = 0
 powerContainer.Visible = false
 powerContainer.Parent = screenGui
 makeCorner(powerContainer, 21)
-makeStroke(powerContainer, Color3.fromRGB(168, 178, 200), 2, 0.1)
+makeStroke(powerContainer, T.Outline, 3, 0)
 
 local powerTrack = Instance.new("Frame")
 powerTrack.Name = "Track"
@@ -422,21 +468,18 @@ local hintPill = Instance.new("Frame")
 hintPill.Name = "HintPill"
 hintPill.AnchorPoint = Vector2.new(0.5, 1)
 hintPill.Position = UDim2.new(0.5, 0, 1, -12)
-hintPill.Size = UDim2.new(0, 290, 0, 26)
-hintPill.BackgroundColor3 = Color3.fromRGB(28, 24, 20)
-hintPill.BackgroundTransparency = 0.25
-hintPill.BorderSizePixel = 0
+hintPill.Size = UDim2.new(0, 300, 0, 28)
 hintPill.Parent = screenGui
-makeCorner(hintPill, 13)
+UIKit.StyleToyPanel(hintPill, T.SurfaceCream, 5, 2.0, T.SurfaceLip)
 
 local hintLabel = Instance.new("TextLabel")
 hintLabel.Name = "HintLabel"
 hintLabel.Position = UDim2.new(0, 10, 0, 0)
-hintLabel.Size = UDim2.new(1, -20, 1, 0)
+hintLabel.Size = UDim2.new(1, -20, 1, -2)
 hintLabel.BackgroundTransparency = 1
-hintLabel.Font = Enum.Font.GothamMedium
+hintLabel.Font = Enum.Font.GothamBlack
 hintLabel.TextSize = 12
-hintLabel.TextColor3 = Color3.fromRGB(240, 236, 226)
+hintLabel.TextColor3 = T.TextLight
 hintLabel.Text = "ลากจอเพื่อเล็ง • กดค้างเพื่อชาร์จแรงดีด"
 hintLabel.Parent = hintPill
 hintPill.Visible = false
@@ -445,70 +488,58 @@ local flickButton = Instance.new("TextButton")
 flickButton.Name = "FlickButton"
 flickButton.AnchorPoint = Vector2.new(1, 1)
 flickButton.Position = UDim2.new(1, -14, 1, -14)
-flickButton.Size = UDim2.new(0, 158, 0, 74)
-flickButton.BackgroundColor3 = Color3.fromRGB(230, 92, 46)
-flickButton.AutoButtonColor = true
+flickButton.Size = UDim2.new(0, 162, 0, 74)
 flickButton.Font = Enum.Font.GothamBlack
 flickButton.TextSize = 17
-flickButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+flickButton.TextColor3 = T.TextLight
+flickButton.TextStrokeColor3 = T.Outline
+flickButton.TextStrokeTransparency = 0.25
 flickButton.Text = "กดค้างเพื่อดีด"
 flickButton.Visible = false
 flickButton.Parent = screenGui
-makeCorner(flickButton, 18)
-makeStroke(flickButton, Color3.fromRGB(255, 232, 188), 3, 0.15)
+UIKit.StyleToyButton(flickButton, T.ToyOrange, T.ToyOrangeLip, 16, 6)
 
 local overviewBtn = Instance.new("TextButton")
 overviewBtn.Name = "OverviewButton"
 overviewBtn.AnchorPoint = Vector2.new(1, 1)
 overviewBtn.Position = UDim2.new(1, -14, 1, -98)
 overviewBtn.Size = UDim2.new(0, 104, 0, 40)
-overviewBtn.BackgroundColor3 = Color3.fromRGB(48, 42, 36)
-overviewBtn.BackgroundTransparency = 0.15
-overviewBtn.Font = Enum.Font.GothamBold
-overviewBtn.TextSize = 14
-overviewBtn.TextColor3 = Color3.fromRGB(250, 244, 230)
+overviewBtn.Font = Enum.Font.GothamBlack
+overviewBtn.TextSize = 13
+overviewBtn.TextColor3 = T.TextLight
 overviewBtn.Text = "มุมสูง"
 overviewBtn.Visible = false
 overviewBtn.Parent = screenGui
-makeCorner(overviewBtn, 10)
-makeStroke(overviewBtn, Color3.fromRGB(255, 255, 255), 1, 0.65)
+UIKit.StyleToyButton(overviewBtn, T.SurfaceWarm, T.SurfaceLip, 4, 3)
 
 -- Feint Button (ยิงหลอก - shown on active player's turn to bait opponent Parry!)
 local feintButton = Instance.new("TextButton")
 feintButton.Name = "FeintButton"
 feintButton.AnchorPoint = Vector2.new(1, 1)
-feintButton.Position = UDim2.new(1, -182, 1, -14)
-feintButton.Size = UDim2.new(0, 136, 0, 62)
-feintButton.BackgroundColor3 = Color3.fromRGB(132, 66, 206)
-feintButton.AutoButtonColor = true
+feintButton.Position = UDim2.new(1, -186, 1, -14)
+feintButton.Size = UDim2.new(0, 138, 0, 62)
 feintButton.Font = Enum.Font.GothamBlack
-feintButton.TextSize = 15
-feintButton.TextColor3 = Color3.new(1, 1, 1)
-feintButton.Text = "🎭 ยิงหลอก [F]"
+feintButton.TextSize = 14
+feintButton.TextColor3 = T.TextLight
+feintButton.TextStrokeColor3 = T.Outline
+feintButton.TextStrokeTransparency = 0.25
+feintButton.Text = "ยิงหลอก [F]"
 feintButton.Visible = false
 feintButton.Parent = screenGui
-makeCorner(feintButton, 16)
-makeStroke(feintButton, Color3.fromRGB(238, 204, 255), 2, 0.2)
+UIKit.StyleToyButton(feintButton, T.ToyPurple, T.ToyPurpleLip, 14, 5)
 
--- Anime Skill Widget (Frameless 3D Stud ViewportFrame + Compact Action Button)
+-- Anime Skill Widget (Frameless 3D Stud ViewportFrame + Compact Toy Action Button)
 local skillWidget = Instance.new("TextButton")
 skillWidget.Name = "SkillButton"
 skillWidget.AnchorPoint = Vector2.new(1, 1)
-skillWidget.Position = UDim2.new(1, -126, 1, -86)
-skillWidget.Size = UDim2.new(0, 194, 0, 64)
-skillWidget.BackgroundColor3 = Color3.fromRGB(32, 28, 26)
-skillWidget.BackgroundTransparency = 0.16
-skillWidget.AutoButtonColor = true
+skillWidget.Position = UDim2.new(1, -126, 1, -98)
+skillWidget.Size = UDim2.new(0, 198, 0, 64)
 skillWidget.Text = ""
 skillWidget.Visible = false
 skillWidget.Parent = screenGui
-makeCorner(skillWidget, 16)
-local skillStroke = Instance.new("UIStroke")
-skillStroke.Color = Color3.fromRGB(255, 198, 92)
-skillStroke.Thickness = 2.5
-skillStroke.Transparency = 0.15
-skillStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-skillStroke.Parent = skillWidget
+UIKit.StyleToyButton(skillWidget, T.SurfaceWarm, T.SurfaceLip, 5, 4)
+local skillStroke = skillWidget:FindFirstChildOfClass("UIStroke") :: UIStroke
+skillStroke.Thickness = 2.8
 
 local skillViewport = Instance.new("ViewportFrame")
 skillViewport.Name = "StudSkillVP"
@@ -539,9 +570,10 @@ skillTitleLbl.BackgroundTransparency = 1
 skillTitleLbl.Font = Enum.Font.GothamBlack
 skillTitleLbl.TextSize = 14
 skillTitleLbl.TextXAlignment = Enum.TextXAlignment.Left
-skillTitleLbl.TextColor3 = Color3.fromRGB(255, 242, 206)
+skillTitleLbl.TextColor3 = T.TextLight
 skillTitleLbl.TextTruncate = Enum.TextTruncate.AtEnd
 skillTitleLbl.Text = "คริมสันไดรฟ์"
+skillTitleLbl.ZIndex = 2
 skillTitleLbl.Parent = skillWidget
 
 local skillStateLbl = Instance.new("TextLabel")
@@ -549,48 +581,44 @@ skillStateLbl.Name = "SkillState"
 skillStateLbl.Position = UDim2.new(0, 66, 0, 31)
 skillStateLbl.Size = UDim2.new(1, -74, 0, 22)
 skillStateLbl.BackgroundTransparency = 1
-skillStateLbl.Font = Enum.Font.GothamBold
-skillStateLbl.TextSize = 12
+skillStateLbl.Font = Enum.Font.GothamBlack
+skillStateLbl.TextSize = 11
 skillStateLbl.TextXAlignment = Enum.TextXAlignment.Left
-skillStateLbl.TextColor3 = Color3.fromRGB(132, 248, 168)
+skillStateLbl.TextColor3 = Color3.fromRGB(92, 232, 142)
 skillStateLbl.Text = "พร้อมใช้ [E]"
+skillStateLbl.ZIndex = 2
 skillStateLbl.Parent = skillWidget
 
 local curveDirBtn = Instance.new("TextButton")
 curveDirBtn.Name = "CurveDirectionButton"
 curveDirBtn.AnchorPoint = Vector2.new(1, 1)
 curveDirBtn.Position = UDim2.new(1, -126, 1, -156)
-curveDirBtn.Size = UDim2.new(0, 146, 0, 30)
-curveDirBtn.BackgroundColor3 = Color3.fromRGB(18, 96, 178)
-curveDirBtn.Font = Enum.Font.GothamBold
+curveDirBtn.Size = UDim2.new(0, 148, 0, 32)
+curveDirBtn.Font = Enum.Font.GothamBlack
 curveDirBtn.TextSize = 12
-curveDirBtn.TextColor3 = Color3.new(1, 1, 1)
-curveDirBtn.Text = "↶ ปั่นโค้งซ้าย [Q]"
+curveDirBtn.TextColor3 = T.TextLight
+curveDirBtn.Text = "ปั่นโค้งซ้าย [Q]"
 curveDirBtn.Visible = false
 curveDirBtn.Parent = screenGui
-makeCorner(curveDirBtn, 10)
-makeStroke(curveDirBtn, Color3.fromRGB(168, 234, 255), 1.5, 0.25)
+UIKit.StyleToyButton(curveDirBtn, T.ToyBlue, T.ToyBlueLip, 9, 3)
 
--- Top-left Compact 5-Marble Pattern & Bound Skill Selector
+-- Top-left Compact 6-Marble Pattern & Bound Skill Selector (Style A Toy Tray)
 local styleBar = Instance.new("Frame")
 styleBar.Name = "MarbleStyleBar"
-styleBar.Position = UDim2.new(0, 14, 0, 10)
-styleBar.Size = UDim2.new(0, 192, 0, 56)
-styleBar.BackgroundColor3 = Color3.fromRGB(28, 24, 20)
-styleBar.BackgroundTransparency = 0.22
+styleBar.Position = UDim2.new(0, 14, 0, 64)
+styleBar.Size = UDim2.new(0, 262, 0, 58)
 styleBar.Parent = screenGui
-makeCorner(styleBar, 12)
-makeStroke(styleBar, Color3.fromRGB(235, 198, 128), 1.5, 0.45)
+UIKit.StyleToyPanel(styleBar, T.SurfaceCream, 5, 2.2, T.SurfaceLip)
 
 local styleBarTitle = Instance.new("TextLabel")
 styleBarTitle.Name = "Label"
 styleBarTitle.Position = UDim2.new(0, 10, 0, 4)
 styleBarTitle.Size = UDim2.new(1, -20, 0, 16)
 styleBarTitle.BackgroundTransparency = 1
-styleBarTitle.Font = Enum.Font.GothamBold
+styleBarTitle.Font = Enum.Font.GothamBlack
 styleBarTitle.TextSize = 11
 styleBarTitle.TextXAlignment = Enum.TextXAlignment.Left
-styleBarTitle.TextColor3 = Color3.fromRGB(238, 214, 162)
+styleBarTitle.TextColor3 = T.TextLight
 styleBarTitle.Text = "ลายลูกแก้ว • คริมสันไดรฟ์"
 styleBarTitle.Parent = styleBar
 
@@ -609,7 +637,8 @@ styleDotsLayout.Parent = styleDotsHolder
 
 local styleDotButtons: { TextButton } = {}
 local styleDotStrokes: { UIStroke } = {}
-for idx = 1, 5 do
+local styleDotLocks: { Frame } = {}
+for idx = 1, #ArenaConfig.MarbleStyles do
 	local stInfo = ArenaConfig.MarbleStyles[idx]
 	local btn = Instance.new("TextButton")
 	btn.Name = "StyleDot_" .. idx
@@ -630,36 +659,86 @@ for idx = 1, 5 do
 	coreDot.Parent = btn
 	makeCorner(coreDot, 6)
 
+	local lockLbl = Instance.new("Frame")
+	lockLbl.Name = "LockBadge"
+	lockLbl.Size = UDim2.fromScale(1, 1)
+	lockLbl.BackgroundColor3 = Color3.fromRGB(28, 22, 18)
+	lockLbl.BackgroundTransparency = 0.42
+	lockLbl.BorderSizePixel = 0
+	lockLbl.Visible = (idx ~= 1)
+	lockLbl.Parent = btn
+	makeCorner(lockLbl, 14)
+	UIKit.MakeIcon("lock", 13, T.ToyYellow, lockLbl, 4).Position = UDim2.fromScale(0.5, 0.5)
+
 	local st = Instance.new("UIStroke")
-	st.Color = Color3.fromRGB(255, 240, 150)
-	st.Thickness = 2.5
-	st.Transparency = (idx == 1) and 0 or 0.78
+	st.Color = (idx == 1) and T.ToyYellow or T.Outline
+	st.Thickness = (idx == 1) and 3 or 1.8
+	st.Transparency = 0
 	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	st.Parent = btn
 
 	btn.Activated:Connect(function()
-		ActivateSkill:FireServer("SelectStyle", idx)
+		if GachaUIController.IsMarbleOwned(idx) then
+			ActivateSkill:FireServer("SelectStyle", idx)
+		else
+			GachaUIController.OpenModal("Gacha")
+		end
 	end)
 	styleDotButtons[idx] = btn
 	styleDotStrokes[idx] = st
+	styleDotLocks[idx] = lockLbl
 end
 
--- Parry Button (ปัดป้อง - shown to non-active alive players! 40% negate heart loss, 30s CD)
+local function refreshStyleDotLocks()
+	for idx = 1, #ArenaConfig.MarbleStyles do
+		local owned = GachaUIController.IsMarbleOwned(idx)
+		styleDotLocks[idx].Visible = not owned
+		styleDotButtons[idx].BackgroundTransparency = owned and 0 or 0.48
+	end
+end
+
+GachaUIController.Init(
+	screenGui,
+	function()
+		refreshStyleDotLocks()
+	end,
+	function()
+		clinkLightIdx = (clinkLightIdx % #clinkLightPool) + 1
+		local ap = clinkLightPool[clinkLightIdx]
+		ap.Volume = 0.22
+		pcall(function()
+			ap.PlaybackSpeed = 1.28 + sfxRng:NextNumber(-0.08, 0.08)
+			ap.TimePosition = 0
+			ap:Play()
+		end)
+	end,
+	function(rarity: string)
+		local ap = (rarity == "Legendary" or rarity == "Epic") and sfxPlayers.FightGong or sfxPlayers.Capture
+		if ap then
+			pcall(function()
+				ap.TimePosition = 0
+				ap:Play()
+			end)
+		end
+	end
+)
+refreshStyleDotLocks()
+
+-- Parry Button (ปัดป้อง - Classic Stud Toy blue 3D button)
 local parryButton = Instance.new("TextButton")
 parryButton.Name = "ParryButton"
 parryButton.AnchorPoint = Vector2.new(1, 1)
 parryButton.Position = UDim2.new(1, -14, 1, -14)
-parryButton.Size = UDim2.new(0, 176, 0, 74)
-parryButton.BackgroundColor3 = Color3.fromRGB(28, 152, 212)
-parryButton.AutoButtonColor = true
+parryButton.Size = UDim2.new(0, 178, 0, 74)
 parryButton.Font = Enum.Font.GothamBlack
 parryButton.TextSize = 16
-parryButton.TextColor3 = Color3.new(1, 1, 1)
-parryButton.Text = "🛡️ ปัดป้อง [E]"
+parryButton.TextColor3 = T.TextLight
+parryButton.TextStrokeColor3 = T.Outline
+parryButton.TextStrokeTransparency = 0.25
+parryButton.Text = "ปัดป้อง [E]"
 parryButton.Visible = false
 parryButton.Parent = screenGui
-makeCorner(parryButton, 18)
-makeStroke(parryButton, Color3.fromRGB(184, 242, 255), 3, 0.15)
+UIKit.StyleToyButton(parryButton, T.ToyBlue, T.ToyBlueLip, 16, 6)
 
 -- Dramatic Center-Screen PARRIED! / FAIL! Callout Banner
 local parryCallout = Instance.new("TextLabel")
@@ -679,41 +758,51 @@ parryCallout.ZIndex = 25
 parryCallout.Parent = screenGui
 parryBannerLabel = parryCallout
 
--- Map Selection / Voting Overlay (shown during MapVote phase)
+-- Map Selection / Voting Overlay (Style A Classic Stud Toy)
 local mapVoteOverlay = Instance.new("Frame")
 mapVoteOverlay.Name = "MapVoteOverlay"
 mapVoteOverlay.AnchorPoint = Vector2.new(0.5, 0.5)
 mapVoteOverlay.Position = UDim2.new(0.5, 0, 0.52, 0)
-mapVoteOverlay.Size = UDim2.new(0, 560, 0, 256)
-mapVoteOverlay.BackgroundColor3 = Color3.fromRGB(26, 22, 18)
-mapVoteOverlay.BackgroundTransparency = 0.12
+mapVoteOverlay.Size = UDim2.new(0, 566, 0, 268)
+mapVoteOverlay.ClipsDescendants = true
 mapVoteOverlay.Visible = false
 mapVoteOverlay.ZIndex = 20
 mapVoteOverlay.Parent = screenGui
-makeCorner(mapVoteOverlay, 16)
-makeStroke(mapVoteOverlay, Color3.fromRGB(238, 198, 118), 2, 0.15)
+UIKit.StyleToyPanel(mapVoteOverlay, T.SurfaceCream, 5, 2.6, T.SurfaceLip)
+
+local voteHeaderBar = Instance.new("Frame")
+voteHeaderBar.Size = UDim2.new(1, 0, 0, 48)
+voteHeaderBar.BackgroundColor3 = T.HeaderRed
+voteHeaderBar.BorderSizePixel = 0
+voteHeaderBar.ZIndex = 21
+voteHeaderBar.Parent = mapVoteOverlay
+UIKit.Corner(voteHeaderBar, 13)
+UIKit.AddStudPattern(voteHeaderBar, Color3.new(1, 1, 1), 2, 16)
+UIKit.AddGloss(voteHeaderBar, 13, 0.80)
 
 local mapVoteTitle = Instance.new("TextLabel")
 mapVoteTitle.Name = "Title"
-mapVoteTitle.Position = UDim2.new(0, 18, 0, 12)
+mapVoteTitle.Position = UDim2.new(0, 18, 0, 10)
 mapVoteTitle.Size = UDim2.new(1, -36, 0, 28)
 mapVoteTitle.BackgroundTransparency = 1
 mapVoteTitle.Font = Enum.Font.GothamBlack
 mapVoteTitle.TextSize = 20
-mapVoteTitle.TextColor3 = Color3.fromRGB(255, 228, 146)
+mapVoteTitle.TextColor3 = T.TextLight
+mapVoteTitle.TextStrokeColor3 = T.Outline
+mapVoteTitle.TextStrokeTransparency = 0.25
 mapVoteTitle.TextXAlignment = Enum.TextXAlignment.Left
 mapVoteTitle.Text = "เลือกแมพที่จะเล่น"
-mapVoteTitle.ZIndex = 21
+mapVoteTitle.ZIndex = 22
 mapVoteTitle.Parent = mapVoteOverlay
 
 local mapVoteSub = Instance.new("TextLabel")
 mapVoteSub.Name = "Subtitle"
-mapVoteSub.Position = UDim2.new(0, 18, 0, 40)
+mapVoteSub.Position = UDim2.new(0, 18, 0, 54)
 mapVoteSub.Size = UDim2.new(1, -36, 0, 18)
 mapVoteSub.BackgroundTransparency = 1
-mapVoteSub.Font = Enum.Font.GothamMedium
+mapVoteSub.Font = Enum.Font.GothamBold
 mapVoteSub.TextSize = 12
-mapVoteSub.TextColor3 = Color3.fromRGB(224, 218, 206)
+mapVoteSub.TextColor3 = T.TextMuted
 mapVoteSub.TextXAlignment = Enum.TextXAlignment.Left
 mapVoteSub.Text = "กดเลือกแมพที่ต้องการ • หมดเวลาจะโหลดแมพที่คะแนนโหวตสูงสุด"
 mapVoteSub.ZIndex = 21
@@ -721,8 +810,8 @@ mapVoteSub.Parent = mapVoteOverlay
 
 local mapVoteCards = Instance.new("Frame")
 mapVoteCards.Name = "Cards"
-mapVoteCards.Position = UDim2.new(0, 16, 0, 68)
-mapVoteCards.Size = UDim2.new(1, -32, 1, -84)
+mapVoteCards.Position = UDim2.new(0, 16, 0, 78)
+mapVoteCards.Size = UDim2.new(1, -32, 1, -94)
 mapVoteCards.BackgroundTransparency = 1
 mapVoteCards.ZIndex = 21
 mapVoteCards.Parent = mapVoteOverlay
@@ -734,22 +823,21 @@ mapVoteLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 mapVoteLayout.Padding = UDim.new(0, 14)
 mapVoteLayout.Parent = mapVoteCards
 
--- Studio-only button to test solo with bots while in Lobby (live servers strictly require >= 2 players)
-local studioSoloBtn = Instance.new("TextButton")
-studioSoloBtn.Name = "StudioSoloButton"
-studioSoloBtn.AnchorPoint = Vector2.new(0.5, 1)
-studioSoloBtn.Position = UDim2.new(0.5, 0, 1, -18)
-studioSoloBtn.Size = UDim2.new(0, 260, 0, 44)
-studioSoloBtn.BackgroundColor3 = Color3.fromRGB(46, 148, 86)
-studioSoloBtn.Font = Enum.Font.GothamBlack
-studioSoloBtn.TextSize = 15
-studioSoloBtn.TextColor3 = Color3.new(1, 1, 1)
-studioSoloBtn.Text = "เริ่มทดสอบคนเดียว (+บอท) [Studio]"
+local studioSoloBtn = UIKit.MakeToyButton({
+	name = "StudioSoloButton",
+	parent = screenGui,
+	anchorPoint = Vector2.new(0.5, 1),
+	position = UDim2.new(0.5, 0, 1, -18),
+	size = UDim2.new(0, 272, 0, 46),
+	faceColor = T.ToyGreen,
+	lipColor = T.ToyGreenLip,
+	text = "เริ่มทดสอบคนเดียว (+บอท) [Studio]",
+	textSize = 14,
+	radius = 12,
+	lipPx = 5,
+	zIndex = 22,
+})
 studioSoloBtn.Visible = false
-studioSoloBtn.ZIndex = 22
-studioSoloBtn.Parent = screenGui
-makeCorner(studioSoloBtn, 12)
-makeStroke(studioSoloBtn, Color3.fromRGB(214, 255, 224), 2, 0.2)
 
 studioSoloBtn.Activated:Connect(function()
 	if RunService:IsStudio() then
@@ -757,94 +845,96 @@ studioSoloBtn.Activated:Connect(function()
 	end
 end)
 
--- NDS-style Spectator Close-up Bar (shown when player is on the Sala while a live match is running)
-local spectateOpenBtn = Instance.new("TextButton")
-spectateOpenBtn.Name = "SpectateOpenButton"
-spectateOpenBtn.AnchorPoint = Vector2.new(0.5, 1)
-spectateOpenBtn.Position = UDim2.new(0.5, 0, 1, -16)
-spectateOpenBtn.Size = UDim2.new(0, 198, 0, 42)
-spectateOpenBtn.BackgroundColor3 = Color3.fromRGB(34, 30, 26)
-spectateOpenBtn.BackgroundTransparency = 0.12
-spectateOpenBtn.AutoButtonColor = true
-spectateOpenBtn.Font = Enum.Font.GothamBlack
-spectateOpenBtn.TextSize = 14
-spectateOpenBtn.TextColor3 = Color3.fromRGB(255, 232, 152)
-spectateOpenBtn.Text = "👁️ ส่องผู้เล่นมุมใกล้ [V]"
+-- NDS-style Spectator Close-up Bar (Style A Classic Stud Toy)
+local spectateOpenBtn = UIKit.MakeToyButton({
+	name = "SpectateOpenButton",
+	parent = screenGui,
+	anchorPoint = Vector2.new(0.5, 1),
+	position = UDim2.new(0.5, 0, 1, -16),
+	size = UDim2.new(0, 212, 0, 44),
+	faceColor = T.ToyBlue,
+	lipColor = T.ToyBlueLip,
+	text = "ส่องผู้เล่นมุมใกล้ [V]",
+	textSize = 13,
+	icon = "eye",
+	iconSize = 18,
+	radius = 12,
+	lipPx = 5,
+	zIndex = 20,
+})
 spectateOpenBtn.Visible = false
-spectateOpenBtn.ZIndex = 20
-spectateOpenBtn.Parent = screenGui
-makeCorner(spectateOpenBtn, 12)
-makeStroke(spectateOpenBtn, Color3.fromRGB(238, 198, 118), 2, 0.2)
 
 local spectateBar = Instance.new("Frame")
 spectateBar.Name = "SpectateControlsBar"
 spectateBar.AnchorPoint = Vector2.new(0.5, 1)
 spectateBar.Position = UDim2.new(0.5, 0, 1, -16)
-spectateBar.Size = UDim2.new(0, 412, 0, 46)
-spectateBar.BackgroundColor3 = Color3.fromRGB(28, 24, 20)
-spectateBar.BackgroundTransparency = 0.10
+spectateBar.Size = UDim2.new(0, 418, 0, 48)
 spectateBar.Visible = false
 spectateBar.ZIndex = 20
 spectateBar.Parent = screenGui
-makeCorner(spectateBar, 14)
-makeStroke(spectateBar, Color3.fromRGB(238, 198, 118), 2, 0.18)
+UIKit.StyleToyPanel(spectateBar, T.SurfaceCream, 5, 2.4, T.SurfaceLip)
 
-local specPrevBtn = Instance.new("TextButton")
-specPrevBtn.Name = "PrevButton"
-specPrevBtn.AnchorPoint = Vector2.new(0, 0.5)
-specPrevBtn.Position = UDim2.new(0, 8, 0.5, 0)
-specPrevBtn.Size = UDim2.fromOffset(36, 32)
-specPrevBtn.BackgroundColor3 = Color3.fromRGB(56, 48, 40)
-specPrevBtn.Font = Enum.Font.GothamBlack
-specPrevBtn.TextSize = 15
-specPrevBtn.TextColor3 = Color3.new(1, 1, 1)
-specPrevBtn.Text = "◀"
-specPrevBtn.ZIndex = 21
-specPrevBtn.Parent = spectateBar
-makeCorner(specPrevBtn, 8)
+local specPrevBtn = UIKit.MakeToyButton({
+	name = "PrevButton",
+	parent = spectateBar,
+	anchorPoint = Vector2.new(0, 0.5),
+	position = UDim2.new(0, 8, 0.5, -1),
+	size = UDim2.fromOffset(36, 32),
+	faceColor = T.ToyYellow,
+	lipColor = T.ToyYellowLip,
+	textColor = T.TextDark,
+	text = "",
+	icon = "arrowL",
+	iconSize = 16,
+	radius = 8,
+	lipPx = 3,
+	zIndex = 21,
+})
 
 local specTargetLbl = Instance.new("TextLabel")
 specTargetLbl.Name = "TargetLabel"
 specTargetLbl.Position = UDim2.fromOffset(50, 0)
-specTargetLbl.Size = UDim2.fromOffset(206, 46)
+specTargetLbl.Size = UDim2.fromOffset(208, 44)
 specTargetLbl.BackgroundTransparency = 1
-specTargetLbl.Font = Enum.Font.GothamBold
+specTargetLbl.Font = Enum.Font.GothamBlack
 specTargetLbl.TextSize = 13
 specTargetLbl.TextTruncate = Enum.TextTruncate.AtEnd
-specTargetLbl.TextColor3 = Color3.fromRGB(255, 242, 206)
-specTargetLbl.Text = "👁️ กำลังส่อง..."
+specTargetLbl.TextColor3 = T.TextLight
+specTargetLbl.Text = "กำลังส่อง..."
 specTargetLbl.ZIndex = 21
 specTargetLbl.Parent = spectateBar
 
-local specNextBtn = Instance.new("TextButton")
-specNextBtn.Name = "NextButton"
-specNextBtn.AnchorPoint = Vector2.new(0, 0.5)
-specNextBtn.Position = UDim2.new(0, 260, 0.5, 0)
-specNextBtn.Size = UDim2.fromOffset(36, 32)
-specNextBtn.BackgroundColor3 = Color3.fromRGB(56, 48, 40)
-specPrevBtn.AutoButtonColor = true
-specNextBtn.AutoButtonColor = true
-specNextBtn.Font = Enum.Font.GothamBlack
-specNextBtn.TextSize = 15
-specNextBtn.TextColor3 = Color3.new(1, 1, 1)
-specNextBtn.Text = "▶"
-specNextBtn.ZIndex = 21
-specNextBtn.Parent = spectateBar
-makeCorner(specNextBtn, 8)
+local specNextBtn = UIKit.MakeToyButton({
+	name = "NextButton",
+	parent = spectateBar,
+	anchorPoint = Vector2.new(0, 0.5),
+	position = UDim2.new(0, 264, 0.5, -1),
+	size = UDim2.fromOffset(36, 32),
+	faceColor = T.ToyYellow,
+	lipColor = T.ToyYellowLip,
+	textColor = T.TextDark,
+	text = "",
+	icon = "arrowR",
+	iconSize = 16,
+	radius = 8,
+	lipPx = 3,
+	zIndex = 21,
+})
 
-local specExitBtn = Instance.new("TextButton")
-specExitBtn.Name = "ReturnSalaButton"
-specExitBtn.AnchorPoint = Vector2.new(1, 0.5)
-specExitBtn.Position = UDim2.new(1, -8, 0.5, 0)
-specExitBtn.Size = UDim2.fromOffset(102, 32)
-specExitBtn.BackgroundColor3 = Color3.fromRGB(184, 72, 44)
-specExitBtn.Font = Enum.Font.GothamBlack
-specExitBtn.TextSize = 12
-specExitBtn.TextColor3 = Color3.new(1, 1, 1)
-specExitBtn.Text = "🏛️ กลับศาลา"
-specExitBtn.ZIndex = 21
-specExitBtn.Parent = spectateBar
-makeCorner(specExitBtn, 8)
+local specExitBtn = UIKit.MakeToyButton({
+	name = "ReturnSalaButton",
+	parent = spectateBar,
+	anchorPoint = Vector2.new(1, 0.5),
+	position = UDim2.new(1, -8, 0.5, -1),
+	size = UDim2.fromOffset(102, 32),
+	faceColor = T.HeaderRed,
+	lipColor = T.HeaderRedLip,
+	text = "กลับศาลา",
+	textSize = 12,
+	radius = 8,
+	lipPx = 3,
+	zIndex = 21,
+})
 
 local aimFolder = Instance.new("Folder")
 aimFolder.Name = "ClientAimVisuals"
@@ -962,8 +1052,7 @@ local function hideAllFlickHands()
 end
 
 type MarbleTag = {
-	bb: BillboardGui,
-	hunterPill: TextLabel,
+	exclamationRig: StudExclamation.ExclamationRig,
 	heartRigs: { StudHeart.HeartRig },
 	lastHearts: number,
 	flashTimer: number,
@@ -972,36 +1061,16 @@ local marbleTags: { [string]: MarbleTag } = {}
 
 local function getOrCreateMarbleTag(key: string): MarbleTag
 	local existing = marbleTags[key]
-	if existing and existing.bb.Parent then
+	if existing and existing.exclamationRig.model.Parent then
 		return existing
 	end
-	local bb = Instance.new("BillboardGui")
-	bb.Name = "MarbleTag_" .. key
-	bb.Size = UDim2.fromOffset(72, 26)
-	bb.StudsOffset = Vector3.new(0, 1.35, 0)
-	bb.AlwaysOnTop = true
-	bb.LightInfluence = 0
-	bb.MaxDistance = 85
-	bb.Enabled = false
-	bb.Parent = aimFolder
 
-	local hunterPill = Instance.new("TextLabel")
-	hunterPill.Name = "HunterPill"
-	hunterPill.AnchorPoint = Vector2.new(0.5, 0.5)
-	hunterPill.Position = UDim2.fromScale(0.5, 0.5)
-	hunterPill.Size = UDim2.fromOffset(56, 22)
-	hunterPill.BackgroundColor3 = Color3.fromRGB(220, 56, 40)
-	hunterPill.BorderSizePixel = 0
-	hunterPill.Font = Enum.Font.GothamBlack
-	hunterPill.TextSize = 13
-	hunterPill.TextColor3 = Color3.new(1, 1, 1)
-	hunterPill.Text = "🔥 อี"
-	hunterPill.Visible = false
-	hunterPill.Parent = bb
-	makeCorner(hunterPill, 11)
-	makeStroke(hunterPill, Color3.fromRGB(255, 220, 130), 1.5, 0.15)
+	-- 3D Sculta-sculpted Classic Stud "!" overhead indicator when player is Hunter ("อี")
+	local exclamationRig = StudExclamation.Create(aimFolder, 1.05)
+	exclamationRig.model.Name = "StudExclamation3D_" .. key
+	StudExclamation.SetVisible(exclamationRig, false, 0)
 
-	-- 3 Frameless floating 3D Stud Heart models above each marble
+	-- 3 Frameless floating 3D Stud Heart models above each non-hunter marble
 	local rigs: { StudHeart.HeartRig } = {}
 	for i = 1, (ArenaConfig.MaxHearts or 3) do
 		local rig = StudHeart.Create(aimFolder, 0.36, false)
@@ -1011,8 +1080,7 @@ local function getOrCreateMarbleTag(key: string): MarbleTag
 	end
 
 	local tag: MarbleTag = {
-		bb = bb,
-		hunterPill = hunterPill,
+		exclamationRig = exclamationRig,
 		heartRigs = rigs,
 		lastHearts = ArenaConfig.MaxHearts or 3,
 		flashTimer = 0,
@@ -1023,7 +1091,7 @@ end
 
 local function hideAllMarbleTags()
 	for _, tag in marbleTags do
-		tag.bb.Enabled = false
+		StudExclamation.SetVisible(tag.exclamationRig, false, 0)
 		for _, rig in tag.heartRigs do
 			StudHeart.SetState(rig, false, rig.active, 0)
 		end
@@ -1089,8 +1157,34 @@ local closeSpectateMode = false
 local spectateCursor = 1
 local frozenWalkHumanoid: Humanoid? = nil
 local isCharging = false
+local flickStep = "Idle" -- "Idle" | "Charging" | "Accuracy"
 local chargePower = 0.35
+local lockedPower = 0.35
 local chargeDir = 1
+local needlePos = 0.0
+local needleDir = 1
+local needleBounces = 0
+
+local function getPangyaCfg()
+	local cfg = ArenaConfig.PangyaBar
+	return {
+		sweetSpot = (cfg and cfg.SweetSpot) or 0.50,
+		perfectThreshold = (cfg and cfg.PerfectThreshold) or 0.085,
+		goodThreshold = (cfg and cfg.GoodThreshold) or 0.22,
+		baseNeedleSpeed = (cfg and cfg.BaseNeedleSpeed) or 0.85,
+		powerSpeedScale = (cfg and cfg.PowerSpeedScale) or 0.65,
+	}
+end
+
+local function classifyPangyaGrade(absOffset: number): string
+	local cfg = getPangyaCfg()
+	if absOffset <= cfg.perfectThreshold then
+		return "Perfect"
+	elseif absOffset <= cfg.goodThreshold then
+		return "Good"
+	end
+	return "Slip"
+end
 local isDragging = false
 local activeTouchObj: InputObject? = nil
 local chargeInputObj: InputObject? = nil
@@ -1242,11 +1336,14 @@ local function updateDashedTrajectory(startPos: Vector3, launchVel: Vector3, col
 	local wallLimit = 29.5
 
 	local isCrimson = (armedSkillId == "CrimsonDrive")
+	local isThunder = (armedSkillId == "ThunderFlash")
+	local isStraightBoost = isCrimson or isThunder
 	local isTidal = (armedSkillId == "TidalCurve")
 	local cSign = curveSign or 1
 	local simVel = launchVel
-	if isCrimson then
-		simVel = Vector3.new(simVel.X * 1.28, math.clamp(simVel.Y * 0.25, -1.0, 4.0), simVel.Z * 1.28)
+	if isStraightBoost then
+		local spdScale = isThunder and 1.32 or 1.28
+		simVel = Vector3.new(simVel.X * spdScale, math.clamp(simVel.Y * 0.25, -1.0, 4.0), simVel.Z * spdScale)
 		if simVel.Magnitude > 138 then
 			simVel = simVel.Unit * 138
 		end
@@ -1261,7 +1358,8 @@ local function updateDashedTrajectory(startPos: Vector3, launchVel: Vector3, col
 
 	for s = 1, maxSteps do
 		local t = s * stepDt
-		local gravScale = (isCrimson and t <= 0.44) and 0.06 or 1.0
+		local flatTime = isThunder and 0.42 or 0.44
+		local gravScale = (isStraightBoost and t <= flatTime) and 0.06 or 1.0
 		curVel = Vector3.new(curVel.X, curVel.Y - g * gravScale * stepDt, curVel.Z)
 		if isTidal and t <= 0.95 then
 			local planar = Vector2.new(curVel.X, curVel.Z).Magnitude
@@ -1349,6 +1447,13 @@ local function refreshControlsText()
 		hintLabel.Text = "ลากจอเล็งทิศ/มุม • กดค้างดีด"
 	end
 
+	if flickStep == "Accuracy" then
+		flickButton.Text = "กดหยุด! [Space]"
+		UIKit.StyleToyButton(flickButton, T.ToyYellow, T.ToyYellowLip, 16, 6)
+		return
+	end
+	UIKit.StyleToyButton(flickButton, T.ToyOrange, T.ToyOrangeLip, 16, 6)
+
 	if state.phase == "LagPhase" then
 		if state.lagSubmitted and state.lagSubmitted[myKey] then
 			flickButton.Text = "รอเพื่อนโยน..."
@@ -1365,39 +1470,84 @@ end
 refreshControlsText()
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refreshControlsText)
 
-local function beginCharge()
+local function resetFlickState()
+	isCharging = false
+	flickStep = "Idle"
+	chargeInputObj = nil
+	needlePos = 0.0
+	needleDir = 1
+	needleBounces = 0
+	MatchHUDController.UpdatePangyaBar(false, 0, 0, "Slip")
+	refreshControlsText()
+end
+
+local function lockAccuracyAndFlick()
+	if flickStep ~= "Accuracy" then return end
+	if not canShootNow() then
+		resetFlickState()
+		return
+	end
+	local cfg = getPangyaCfg()
+	local signedOffset = math.clamp(needlePos - cfg.sweetSpot, -0.5, 0.5)
+	local grade = classifyPangyaGrade(math.abs(signedOffset))
+	local launchPower = lockedPower
+	local dir = getAimDirection()
+	local myMarbleNow = getMyMarble()
+
+	resetFlickState()
+	MatchHUDController.ShowFlickGrade(grade, myMarbleNow and myMarbleNow.Position or nil, camera)
+	local tr = handTracks[myKey]
+	if tr then
+		tr.wasHovering = false
+		tr.snapTimer = SNAP_DURATION
+	end
+	RequestFlick:FireServer(dir.X, dir.Y, dir.Z, launchPower, signedOffset)
+end
+
+local function beginChargeOrLock()
 	if not canShootNow() then return end
-	if isCharging then return end
+	if flickStep == "Accuracy" then
+		lockAccuracyAndFlick()
+		return
+	end
+	if flickStep ~= "Idle" then return end
 	isCharging = true
+	flickStep = "Charging"
 	chargePower = 0.12
+	lockedPower = 0.12
 	chargeDir = 1
 end
 
-local function releaseChargeAndFlick()
-	if not isCharging then return end
+local function releaseChargeToAccuracy()
+	if flickStep ~= "Charging" then return end
 	isCharging = false
 	chargeInputObj = nil
-	if canShootNow() then
-		local dir = getAimDirection()
-		local tr = handTracks[myKey]
-		if tr then
-			tr.wasHovering = false
-			tr.snapTimer = SNAP_DURATION
-		end
-		RequestFlick:FireServer(dir.X, dir.Y, dir.Z, chargePower)
+	if not canShootNow() then
+		resetFlickState()
+		return
 	end
+	lockedPower = chargePower
+	flickStep = "Accuracy"
+	needlePos = 0.0
+	needleDir = 1
+	needleBounces = 0
+	refreshControlsText()
 end
 
 flickButton.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		chargeInputObj = input
-		beginCharge()
+		if flickStep == "Accuracy" then
+			lockAccuracyAndFlick()
+		else
+			chargeInputObj = input
+			beginChargeOrLock()
+		end
 	end
 end)
 
 flickButton.InputEnded:Connect(function(input)
-	if input == chargeInputObj or input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		releaseChargeAndFlick()
+	if flickStep == "Charging" and (input == chargeInputObj or input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+		releaseChargeToAccuracy()
 	end
 end)
 
@@ -1418,9 +1568,10 @@ end
 
 local function triggerParry()
 	if not canParryNow() then return end
-	local elapsedSinceSnap = os.clock() - lastSnapshotClock
-	local cdLeft = math.max(0, (state.parryCooldownLeft and state.parryCooldownLeft[myKey] or 0) - elapsedSinceSnap)
-	if cdLeft > 0.05 then return end
+	local cdTurns = (state.parryCooldownTurns and state.parryCooldownTurns[myKey])
+		or (state.parryCooldownLeft and state.parryCooldownLeft[myKey])
+		or 0
+	if cdTurns > 0 then return end
 	RequestParry:FireServer()
 end
 
@@ -1490,7 +1641,7 @@ curveDirBtn.Activated:Connect(flipSkillCurve)
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then return end
 	if input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonA or input.KeyCode == Enum.KeyCode.ButtonR2 then
-		beginCharge()
+		beginChargeOrLock()
 	elseif input.KeyCode == Enum.KeyCode.A or input.KeyCode == Enum.KeyCode.Left then
 		keyTurnLeft = true
 	elseif input.KeyCode == Enum.KeyCode.D or input.KeyCode == Enum.KeyCode.Right then
@@ -1555,10 +1706,10 @@ end)
 
 UserInputService.InputEnded:Connect(function(input)
 	if chargeInputObj and input == chargeInputObj then
-		releaseChargeAndFlick()
+		releaseChargeToAccuracy()
 	end
 	if input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonA or input.KeyCode == Enum.KeyCode.ButtonR2 then
-		releaseChargeAndFlick()
+		releaseChargeToAccuracy()
 	elseif input.KeyCode == Enum.KeyCode.A or input.KeyCode == Enum.KeyCode.Left then
 		keyTurnLeft = false
 	elseif input.KeyCode == Enum.KeyCode.D or input.KeyCode == Enum.KeyCode.Right then
@@ -1585,19 +1736,20 @@ local function updateScoreboard(board)
 		local row = Instance.new("Frame")
 		row.LayoutOrder = idx
 		row.Size = UDim2.new(1, 0, 0, 22)
-		row.BackgroundColor3 = (entry.key == state.turnKey and state.phase == "PlayerTurn") and Color3.fromRGB(78, 64, 42) or Color3.fromRGB(42, 38, 34)
-		row.BackgroundTransparency = entry.eliminated and 0.65 or 0.25
+		row.BackgroundColor3 = (entry.key == state.turnKey and state.phase == "PlayerTurn") and T.ToyYellow or T.SurfaceWarm
+		row.BackgroundTransparency = entry.eliminated and 0.45 or 0
 		row.BorderSizePixel = 0
 		row.Parent = boardList
 		makeCorner(row, 6)
+		makeStroke(row, T.Outline, 1.4, entry.eliminated and 0.5 or 0.1)
 
 		local rankLbl = Instance.new("TextLabel")
 		rankLbl.Position = UDim2.new(0, 4, 0, 0)
 		rankLbl.Size = UDim2.new(0, 20, 1, 0)
 		rankLbl.BackgroundTransparency = 1
-		rankLbl.Font = Enum.Font.GothamBold
+		rankLbl.Font = Enum.Font.GothamBlack
 		rankLbl.TextSize = 11
-		rankLbl.TextColor3 = Color3.fromRGB(220, 200, 155)
+		rankLbl.TextColor3 = T.TextMuted
 		rankLbl.Text = "#" .. tostring(entry.turnOrder or idx)
 		rankLbl.Parent = row
 
@@ -1609,16 +1761,17 @@ local function updateScoreboard(board)
 		dot.BorderSizePixel = 0
 		dot.Parent = row
 		makeCorner(dot, 5)
+		makeStroke(dot, T.Outline, 1, 0.2)
 
 		local nameLbl = Instance.new("TextLabel")
 		nameLbl.Position = UDim2.new(0, 39, 0, 0)
 		nameLbl.Size = UDim2.new(1, -96, 1, 0)
 		nameLbl.BackgroundTransparency = 1
-		nameLbl.Font = Enum.Font.GothamMedium
+		nameLbl.Font = Enum.Font.GothamBold
 		nameLbl.TextSize = 11
 		nameLbl.TextXAlignment = Enum.TextXAlignment.Left
 		nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
-		nameLbl.TextColor3 = entry.eliminated and Color3.fromRGB(165, 160, 155) or Color3.fromRGB(248, 245, 240)
+		nameLbl.TextColor3 = entry.eliminated and T.TextMuted or ((entry.key == state.turnKey and state.phase == "PlayerTurn") and T.TextDark or T.TextLight)
 		local suffix = entry.isHunter and " [อี]" or ""
 		if state.phase == "LagPhase" and state.lagSubmitted and state.lagSubmitted[entry.key] then
 			suffix = " ✓"
@@ -1682,43 +1835,46 @@ local function updateMapVoteUI()
 		card.Name = "MapCard_" .. opt.id
 		card.LayoutOrder = idx
 		card.Size = UDim2.new(0, cardW, 1, 0)
-		card.BackgroundColor3 = isSelected and Color3.fromRGB(64, 52, 34) or Color3.fromRGB(40, 35, 30)
-		card.AutoButtonColor = true
 		card.Text = ""
 		card.ZIndex = 22
 		card.Parent = mapVoteCards
-		makeCorner(card, 12)
-		makeStroke(card, isSelected and Color3.fromRGB(255, 214, 88) or Color3.fromRGB(120, 110, 96), isSelected and 3 or 1.5, isSelected and 0 or 0.35)
+		UIKit.StyleToyButton(card, isSelected and Color3.fromRGB(58, 48, 22) or T.SurfaceWarm, isSelected and T.ToyYellowLip or T.SurfaceInset, 5, 3)
+		if isSelected then
+			UIKit.Stroke(card, T.ToyGold, 2.6)
+		end
 
 		local banner = Instance.new("Frame")
-		banner.Size = UDim2.new(1, 0, 0, 34)
+		banner.Size = UDim2.new(1, 0, 0, 32)
 		banner.BackgroundColor3 = accent
 		banner.BorderSizePixel = 0
 		banner.ZIndex = 23
 		banner.Parent = card
-		makeCorner(banner, 10)
+		UIKit.Corner(banner, 10)
+		UIKit.AddGloss(banner, 10, 0.78)
 
 		local hazardTag = Instance.new("TextLabel")
 		hazardTag.Position = UDim2.new(0, 10, 0, 0)
 		hazardTag.Size = UDim2.new(1, -20, 1, 0)
 		hazardTag.BackgroundTransparency = 1
 		hazardTag.Font = Enum.Font.GothamBlack
-		hazardTag.TextSize = 12
-		hazardTag.TextColor3 = Color3.new(1, 1, 1)
+		hazardTag.TextSize = 11
+		hazardTag.TextColor3 = T.TextLight
+		hazardTag.TextStrokeColor3 = T.Outline
+		hazardTag.TextStrokeTransparency = 0.35
 		hazardTag.TextXAlignment = Enum.TextXAlignment.Left
-		hazardTag.Text = (opt.hazard == "TempleDog") and "🐕 พิเศษ: หมาวัดนอนขวางสนาม"
-			or ((opt.hazard == "SchoolBall") and "⚽ พิเศษ: ลูกบอลพลาสติกกลิ้งผ่าน"
-			or ((opt.hazard == "CornerPortals") and "🌀 พิเศษ: ประตูมิติ 4 มุม" or "🎯 สนามคลาสสิก"))
+		hazardTag.Text = (opt.hazard == "TempleDog") and "พิเศษ: หมาวัดนอนขวาง"
+			or ((opt.hazard == "SchoolBall") and "พิเศษ: บอลกลิ้งผ่าน"
+			or ((opt.hazard == "CornerPortals") and "พิเศษ: ประตูมิติ 4 มุม" or "สนามคลาสสิก"))
 		hazardTag.ZIndex = 24
 		hazardTag.Parent = banner
 
 		local titleLbl = Instance.new("TextLabel")
-		titleLbl.Position = UDim2.new(0, 12, 0, 44)
+		titleLbl.Position = UDim2.new(0, 12, 0, 40)
 		titleLbl.Size = UDim2.new(1, -24, 0, 26)
 		titleLbl.BackgroundTransparency = 1
 		titleLbl.Font = Enum.Font.GothamBlack
-		titleLbl.TextSize = 16
-		titleLbl.TextColor3 = Color3.fromRGB(255, 246, 224)
+		titleLbl.TextSize = 15
+		titleLbl.TextColor3 = T.TextLight
 		titleLbl.TextXAlignment = Enum.TextXAlignment.Left
 		titleLbl.TextTruncate = Enum.TextTruncate.AtEnd
 		titleLbl.Text = opt.name
@@ -1726,12 +1882,12 @@ local function updateMapVoteUI()
 		titleLbl.Parent = card
 
 		local subLbl = Instance.new("TextLabel")
-		subLbl.Position = UDim2.new(0, 12, 0, 72)
-		subLbl.Size = UDim2.new(1, -24, 0, 36)
+		subLbl.Position = UDim2.new(0, 12, 0, 68)
+		subLbl.Size = UDim2.new(1, -24, 0, 38)
 		subLbl.BackgroundTransparency = 1
-		subLbl.Font = Enum.Font.GothamMedium
-		subLbl.TextSize = 12
-		subLbl.TextColor3 = Color3.fromRGB(210, 202, 188)
+		subLbl.Font = Enum.Font.GothamBold
+		subLbl.TextSize = 11
+		subLbl.TextColor3 = T.TextMuted
 		subLbl.TextXAlignment = Enum.TextXAlignment.Left
 		subLbl.TextYAlignment = Enum.TextYAlignment.Top
 		subLbl.TextWrapped = true
@@ -1741,16 +1897,15 @@ local function updateMapVoteUI()
 
 		local votePill = Instance.new("TextLabel")
 		votePill.AnchorPoint = Vector2.new(0.5, 1)
-		votePill.Position = UDim2.new(0.5, 0, 1, -10)
-		votePill.Size = UDim2.new(1, -24, 0, 28)
-		votePill.BackgroundColor3 = isSelected and Color3.fromRGB(238, 178, 48) or Color3.fromRGB(58, 52, 46)
-		votePill.Font = Enum.Font.GothamBold
-		votePill.TextSize = 13
-		votePill.TextColor3 = isSelected and Color3.fromRGB(32, 22, 12) or Color3.fromRGB(246, 240, 228)
-		votePill.Text = isSelected and string.format("✓ เลือกแล้ว (%d โหวต)", votes) or string.format("โหวต (%d)", votes)
+		votePill.Position = UDim2.new(0.5, 0, 1, -11)
+		votePill.Size = UDim2.new(1, -20, 0, 28)
+		votePill.Font = Enum.Font.GothamBlack
+		votePill.TextSize = 12
+		votePill.TextColor3 = isSelected and T.TextDark or T.TextLight
+		votePill.Text = isSelected and string.format("เลือกแล้ว (%d)", votes) or string.format("โหวต (%d)", votes)
 		votePill.ZIndex = 23
 		votePill.Parent = card
-		makeCorner(votePill, 8)
+		UIKit.StyleToyPanel(votePill, isSelected and T.ToyYellow or T.ToyBlue, 8, 2, isSelected and T.ToyYellowLip or T.ToyBlueLip)
 
 		card.Activated:Connect(function()
 			VoteMap:FireServer(opt.id)
@@ -1803,10 +1958,13 @@ GameStateUpdate.OnClientEvent:Connect(function(snapshot)
 		end
 	end
 
-	statusFrame.Visible = not inIntro
-	boardFrame.Visible = (not inIntro) and (not inLobbyOrVote)
+	local inMatchHud = (not inIntro) and (not inLobbyOrVote) and (state.phase ~= "RoundEnd")
+	statusFrame.Visible = (not inIntro) and (not inMatchHud)
+	boardFrame.Visible = false
+	MatchHUDController.UpdateState(state, myKey, inMatchHud)
 	overviewBtn.Visible = (not inIntro) and (not inLobbyOrVote) and aliveParticipant
 	studioSoloBtn.Visible = RunService:IsStudio() and (state.phase == "Lobby")
+	GachaUIController.SetLobbyMode((not inIntro) and (inLobbyOrVote or state.phase == "RoundEnd" or (not aliveParticipant)))
 	updateMapVoteUI()
 
 	local myEntry = nil
@@ -1832,11 +1990,7 @@ GameStateUpdate.OnClientEvent:Connect(function(snapshot)
 		hunterBanner.Text = "เป็นอี! ไล่ยิงคนอื่น (พลาด = ต้องลงหลุมใหม่)"
 	end
 
-	local showHeartsHud = (not inIntro)
-		and (not spectating)
-		and (not showHunterBanner)
-		and (myEntry ~= nil and not myEntry.eliminated)
-		and (state.phase ~= "Lobby" and state.phase ~= "RoundEnd")
+	local showHeartsHud = false
 	heartsHud.Visible = showHeartsHud
 	if myEntry then
 		local curH = myEntry.hearts or (ArenaConfig.MaxHearts or 3)
@@ -1859,12 +2013,12 @@ GameStateUpdate.OnClientEvent:Connect(function(snapshot)
 	parryButton.Visible = showParry
 	feintButton.Visible = showFeint
 	skillWidget.Visible = showSkill
-	styleBar.Visible = not inIntro
+	styleBar.Visible = false
 
 	-- Refresh active marble style dot & bound skill HUD model
 	local activeStyleIdx = (state.preferredStyles and state.preferredStyles[myKey]) or 1
 	if myEntry and myEntry.styleName then
-		for i = 1, 5 do
+		for i = 1, #ArenaConfig.MarbleStyles do
 			local st = ArenaConfig.MarbleStyles[i]
 			if st and st.name == myEntry.styleName then
 				activeStyleIdx = i
@@ -1875,10 +2029,12 @@ GameStateUpdate.OnClientEvent:Connect(function(snapshot)
 	local chosenStyle = ArenaConfig.MarbleStyles[activeStyleIdx] or ArenaConfig.MarbleStyles[1]
 	local skillMap = ArenaConfig.MarbleSkills or {}
 	local curSkillCfg = skillMap[chosenStyle.name] or skillMap.CatsEye_Ruby
-	for i = 1, 5 do
-		styleDotStrokes[i].Transparency = (i == activeStyleIdx) and 0 or 0.78
-		styleDotStrokes[i].Thickness = (i == activeStyleIdx) and 2.5 or 1
+	for i = 1, #ArenaConfig.MarbleStyles do
+		styleDotStrokes[i].Color = (i == activeStyleIdx) and T.ToyYellow or T.Outline
+		styleDotStrokes[i].Transparency = 0
+		styleDotStrokes[i].Thickness = (i == activeStyleIdx) and 3 or 1.8
 	end
+	refreshStyleDotLocks()
 	if curSkillCfg then
 		styleBarTitle.Text = string.format("ลายลูกแก้ว • %s", curSkillCfg.thName)
 		skillTitleLbl.Text = curSkillCfg.thName
@@ -1893,47 +2049,53 @@ GameStateUpdate.OnClientEvent:Connect(function(snapshot)
 		local shielded = (myEntry and myEntry.shieldActive == true and curSkillCfg.id == "GoldenAegis")
 		local isMyActiveTurn = (state.turnKey == myKey and (state.phase == "PlayerTurn" or state.phase == "WaitMarblesStop"))
 		if shielded then
-			skillStateLbl.Text = "🛡️ เกราะทำงานอยู่!"
-			skillStateLbl.TextColor3 = Color3.fromRGB(255, 224, 96)
-			skillStroke.Color = Color3.fromRGB(255, 214, 68)
-			skillWidget.BackgroundTransparency = 0.05
+			skillStateLbl.Text = "เกราะทำงานอยู่!"
+			skillStateLbl.TextColor3 = Color3.fromRGB(184, 118, 12)
+			skillStroke.Color = T.ToyYellow
+			skillWidget.BackgroundTransparency = 0
 		elseif cd > 0 then
 			skillStateLbl.Text = string.format("คูลดาวน์ %d ตา", cd)
-			skillStateLbl.TextColor3 = Color3.fromRGB(168, 164, 158)
-			skillStroke.Color = Color3.fromRGB(108, 102, 96)
-			skillWidget.BackgroundTransparency = 0.42
-		elseif state.phase == "WaitMarblesStop" and isMyActiveTurn and (curSkillCfg.id == "JadeBrake" or curSkillCfg.id == "VoidVortex") then
-			skillStateLbl.Text = (curSkillCfg.id == "JadeBrake") and "⚡ กดเบรกทันที! [E]" or "⚡ กดดูดทันที! [E]"
-			skillStateLbl.TextColor3 = Color3.fromRGB(130, 255, 190)
+			skillStateLbl.TextColor3 = T.TextMuted
+			skillStroke.Color = T.ToySlate
+			skillWidget.BackgroundTransparency = 0.25
+		elseif state.phase == "WaitMarblesStop" and isMyActiveTurn and (curSkillCfg.id == "JadeBrake" or curSkillCfg.id == "VoidVortex" or curSkillCfg.id == "SolarNova" or curSkillCfg.id == "CrescentWave") then
+			local midLabels = {
+				JadeBrake = "กดเบรกทันที! [E]",
+				VoidVortex = "กดดูดทันที! [E]",
+				SolarNova = "กดระเบิดทันที! [E]",
+				CrescentWave = "ปล่อยคลื่นทันที! [E]",
+			}
+			skillStateLbl.Text = midLabels[curSkillCfg.id] or "กดใช้ทันที! [E]"
+			skillStateLbl.TextColor3 = Color3.fromRGB(24, 146, 62)
 			skillStroke.Color = curSkillCfg.color
-			skillWidget.BackgroundTransparency = 0.04
+			skillWidget.BackgroundTransparency = 0
 		elseif armed then
-			skillStateLbl.Text = "🔥 เปิดสกิลแล้ว! [E]"
-			skillStateLbl.TextColor3 = Color3.fromRGB(255, 236, 118)
-			skillStroke.Color = Color3.fromRGB(255, 236, 118)
-			skillWidget.BackgroundTransparency = 0.04
+			skillStateLbl.Text = "เปิดสกิลแล้ว! [E]"
+			skillStateLbl.TextColor3 = T.HeaderRed
+			skillStroke.Color = T.HeaderRed
+			skillWidget.BackgroundTransparency = 0
 		elseif isMyActiveTurn and state.phase == "PlayerTurn" then
 			skillStateLbl.Text = "พร้อมใช้ [E]"
-			skillStateLbl.TextColor3 = Color3.fromRGB(132, 248, 168)
+			skillStateLbl.TextColor3 = Color3.fromRGB(24, 146, 62)
 			skillStroke.Color = curSkillCfg.color
-			skillWidget.BackgroundTransparency = 0.14
+			skillWidget.BackgroundTransparency = 0
 		else
 			skillStateLbl.Text = curSkillCfg.shortTag .. " (รอตาเรา)"
-			skillStateLbl.TextColor3 = Color3.fromRGB(205, 198, 188)
-			skillStroke.Color = curSkillCfg.color
-			skillWidget.BackgroundTransparency = 0.30
+			skillStateLbl.TextColor3 = T.TextMuted
+			skillStroke.Color = T.Outline
+			skillWidget.BackgroundTransparency = 0.12
 		end
 
 		local cSign = (myEntry and myEntry.curveSign) or 1
 		curveDirBtn.Visible = showSkill and (curSkillCfg.id == "TidalCurve") and (state.turnKey == myKey and state.phase == "PlayerTurn")
-		curveDirBtn.Text = (cSign >= 0) and "↶ ปั่นโค้งซ้าย [Q]" or "↷ ปั่นโค้งขวา [Q]"
+		curveDirBtn.Text = (cSign >= 0) and "ปั่นโค้งซ้าย [Q]" or "ปั่นโค้งขวา [Q]"
 	end
 
 	flickButton.Visible = (not inIntro) and (not inLobbyOrVote) and aliveParticipant and (not showParry)
 	flickButton.BackgroundTransparency = shootable and 0 or 0.55
 	flickButton.Active = shootable
 	local showPower = (not inIntro) and (not inLobbyOrVote) and aliveParticipant and (shootable or state.phase == "WaitMarblesStop" or state.phase == "WaitLagStop")
-	powerContainer.Visible = showPower
+	powerContainer.Visible = false
 	hintPill.Visible = showPower
 	refreshControlsText()
 
@@ -1953,6 +2115,9 @@ GameStateUpdate.OnClientEvent:Connect(function(snapshot)
 			end
 		end
 	else
+		if flickStep ~= "Idle" then
+			resetFlickState()
+		end
 		isCharging = false
 		if state.phase ~= "WaitMarblesStop" and state.phase ~= "WaitLagStop" then
 			aimInitializedForKey = ""
@@ -1962,11 +2127,13 @@ GameStateUpdate.OnClientEvent:Connect(function(snapshot)
 	updateScoreboard(state.scoreboard or {})
 end)
 
+local uiAnimAcc = 0
 RunService.RenderStepped:Connect(function(dt: number)
 	if FightIntroController.IsActive() then
 		hideArcVisuals()
 		hideAllFlickHands()
 		hideAllMarbleTags()
+		MatchHUDController.UpdatePangyaBar(false, 0, 0, "Slip")
 		MarbleVFXController.SyncMarbleSkills(nil, false, 0)
 		groundShadowGui.Enabled = false
 		activeHighlight.Enabled = false
@@ -1990,31 +2157,33 @@ RunService.RenderStepped:Connect(function(dt: number)
 		end
 	end
 
-	-- Live Parry & Feint cooldown labels on buttons
+	-- Live Parry (2-turn cooldown!) & Feint cooldown labels on buttons
 	if parryButton.Visible then
-		local cdLeft = math.max(0, (state.parryCooldownLeft and state.parryCooldownLeft[myKey] or 0) - elapsedSinceSnap)
+		local cdTurns = (state.parryCooldownTurns and state.parryCooldownTurns[myKey])
+			or (state.parryCooldownLeft and state.parryCooldownLeft[myKey])
+			or 0
 		local actLeft = math.max(0, (state.parryActiveLeft and state.parryActiveLeft[myKey] or 0) - elapsedSinceSnap)
 		if actLeft > 0.05 then
-			parryButton.Text = string.format("🛡️ กำลังปัดป้อง! (%.1fs)", actLeft)
-			parryButton.BackgroundColor3 = Color3.fromRGB(238, 178, 38)
+			parryButton.Text = string.format("กำลังปัดป้อง! (%.1fs)", actLeft)
+			parryButton.BackgroundColor3 = T.ToyYellow
 			parryButton.BackgroundTransparency = 0
-		elseif cdLeft > 0.05 then
-			parryButton.Text = string.format("🛡️ รอแพรี่ (%ds)", math.ceil(cdLeft))
-			parryButton.BackgroundColor3 = Color3.fromRGB(64, 72, 82)
-			parryButton.BackgroundTransparency = 0.35
+		elseif cdTurns > 0 then
+			parryButton.Text = string.format("รอแพรี่ (%d ตา)", math.ceil(cdTurns))
+			parryButton.BackgroundColor3 = T.ToySlate
+			parryButton.BackgroundTransparency = 0.15
 		else
-			parryButton.Text = "🛡️ ปัดป้อง [E] (40%)"
-			parryButton.BackgroundColor3 = Color3.fromRGB(28, 152, 212)
+			parryButton.Text = "ปัดป้อง [E] (40%)"
+			parryButton.BackgroundColor3 = T.ToyBlue
 			parryButton.BackgroundTransparency = 0
 		end
 	end
 	if feintButton.Visible then
 		local fcdLeft = math.max(0, (state.feintCooldownLeft and state.feintCooldownLeft[myKey] or 0) - elapsedSinceSnap)
 		if fcdLeft > 0.05 then
-			feintButton.Text = string.format("🎭 ยิงหลอก (%.0fs)", math.ceil(fcdLeft))
-			feintButton.BackgroundTransparency = 0.45
+			feintButton.Text = string.format("ยิงหลอก (%.0fs)", math.ceil(fcdLeft))
+			feintButton.BackgroundTransparency = 0.25
 		else
-			feintButton.Text = "🎭 ยิงหลอก [F]"
+			feintButton.Text = "ยิงหลอก [F]"
 			feintButton.BackgroundTransparency = 0
 		end
 	end
@@ -2022,13 +2191,63 @@ RunService.RenderStepped:Connect(function(dt: number)
 	if hudDamageFlash > 0 then
 		hudDamageFlash = math.max(0, hudDamageFlash - dt)
 	end
-	local hudPulse = (hudDamageFlash > 0) and (math.sin(hudDamageFlash * 44) * 0.5 + 0.5) or 0
-	if heartsHud.Visible then
-		for i, rig in hudHeartRigs do
-			local bob = math.sin(nowClock * 3.0 + i * 0.8) * 0.04
-			local shake = (hudDamageFlash > 0) and (math.sin(hudDamageFlash * 55 + i) * 0.07) or 0
-			StudHeart.SetPivot(rig, CFrame.new(shake, bob, 0) * CFrame.Angles(0, math.sin(nowClock * 1.4 + i * 0.6) * 0.12, 0))
-			StudHeart.SetState(rig, true, i <= lastHudHearts, hudPulse)
+	uiAnimAcc += dt
+	local doSlowAnim = (uiAnimAcc >= 0.033) -- ~30Hz throttle for Viewports + Sala showcase!
+	if doSlowAnim then
+		uiAnimAcc = 0
+		local hudPulse = (hudDamageFlash > 0) and (math.sin(hudDamageFlash * 44) * 0.5 + 0.5) or 0
+		if heartsHud.Visible then
+			for i, rig in hudHeartRigs do
+				local bob = math.sin(nowClock * 3.0 + i * 0.8) * 0.04
+				local shake = (hudDamageFlash > 0) and (math.sin(hudDamageFlash * 55 + i) * 0.07) or 0
+				StudHeart.SetPivot(rig, CFrame.new(shake, bob, 0) * CFrame.Angles(0, math.sin(nowClock * 1.4 + i * 0.6) * 0.12, 0))
+				StudHeart.SetState(rig, true, i <= lastHudHearts, hudPulse)
+			end
+		end
+		-- Client-only Plaza pedestal & gacha orb animation (only runs when camera is near Plaza at (0, 320, 480)!)
+		if (camera.CFrame.Position - Vector3.new(0, 325, 480)).Magnitude < 160 then
+			local tower = Workspace:FindFirstChild("Lobby_ViewingTower")
+			if tower then
+				local stands = tower:FindFirstChild("StyleStands")
+				if stands then
+					for idx = 1, 5 do
+						local sm = stands:FindFirstChild("StyleStand_" .. idx)
+						if sm then
+							local base = sm:GetAttribute("OrbCenter")
+							if typeof(base) == "Vector3" then
+								local bob = math.sin(nowClock * 2.1 + idx * 0.9) * 0.14
+								local cPos = base + Vector3.new(0, bob, 0)
+								local orbM = sm:FindFirstChild("ShowcaseMarble")
+								if orbM and orbM:IsA("Model") then
+									orbM:PivotTo(CFrame.new(cPos) * CFrame.Angles(math.rad(14), nowClock * 0.9 + idx, math.rad(8)))
+								end
+								for _, ch in sm:GetChildren() do
+									if ch:IsA("Model") and string.sub(ch.Name, 1, 10) == "StudSkill_" then
+										ch:PivotTo(CFrame.new(cPos) * CFrame.Angles(0, nowClock * 0.65 + idx * 0.7, 0))
+										break
+									end
+								end
+							end
+						end
+					end
+				end
+				local gm = tower:FindFirstChild("GachaMachine")
+				if gm then
+					local dc = gm:GetAttribute("DomeCenter")
+					if typeof(dc) == "Vector3" then
+						for i = 1, 6 do
+							local orb = gm:FindFirstChild("GachaOrb_" .. i)
+							if orb and orb:IsA("BasePart") then
+								local ph = orb:GetAttribute("Phase") or ((i - 1) * math.pi / 3)
+								local r = orb:GetAttribute("Radius") or 0.95
+								local ang = nowClock * 1.45 + ph
+								local yOff = math.sin(nowClock * 2.6 + i * 1.1) * 0.58
+								orb.CFrame = CFrame.new(dc + Vector3.new(math.cos(ang) * r, yOff, math.sin(ang) * r))
+							end
+						end
+					end
+				end
+			end
 		end
 	end
 	if math.abs(camera.FieldOfView - 70) > 0.1 then
@@ -2058,7 +2277,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 		end
 	end
 
-	if isCharging and shootable then
+	if flickStep == "Charging" and shootable then
 		chargePower += chargeDir * dt * 1.15
 		if chargePower >= 1.0 then
 			chargePower = 1.0
@@ -2067,12 +2286,44 @@ RunService.RenderStepped:Connect(function(dt: number)
 			chargePower = 0.1
 			chargeDir = 1
 		end
+		MatchHUDController.UpdatePangyaBar(false, 0, chargePower, "Slip")
+	elseif flickStep == "Accuracy" and shootable then
+		local cfg = getPangyaCfg()
+		local speed = cfg.baseNeedleSpeed + lockedPower * cfg.powerSpeedScale
+		needlePos += needleDir * dt * speed
+		if needlePos >= 1.0 then
+			needlePos = 1.0
+			needleDir = -1
+			needleBounces += 1
+		elseif needlePos <= 0.0 then
+			needlePos = 0.0
+			needleDir = 1
+			needleBounces += 1
+			if needleBounces >= 2 then
+				lockAccuracyAndFlick()
+			end
+		end
+		if flickStep == "Accuracy" then
+			local absOff = math.abs(needlePos - cfg.sweetSpot)
+			MatchHUDController.UpdatePangyaBar(true, needlePos, lockedPower, classifyPangyaGrade(absOff))
+		end
+	else
+		if flickStep ~= "Idle" then
+			resetFlickState()
+		else
+			MatchHUDController.UpdatePangyaBar(false, 0, 0, "Slip")
+		end
 	end
 
-	local c0, c1 = powerGradientColors(chargePower)
+	local displayPower = (flickStep == "Accuracy") and lockedPower or chargePower
+	local c0, c1 = powerGradientColors(displayPower)
 	local pCol = c0:Lerp(c1, 0.5)
-	powerFill.Size = UDim2.new(1, 0, math.clamp(chargePower, 0.14, 1.0), 0)
+	powerFill.Size = UDim2.new(1, 0, math.clamp(displayPower, 0.14, 1.0), 0)
 	powerFillGradient.Color = ColorSequence.new(c0, c1)
+
+	local aliveInHud = isParticipant() and (state.phase ~= "Lobby" and state.phase ~= "MapVote" and state.phase ~= "RoundEnd" and state.phase ~= "RoundStart")
+	local showCurvedPower = aliveInHud and (shootable or state.phase == "WaitMarblesStop" or state.phase == "WaitLagStop")
+	MatchHUDController.UpdateCurvedPower(showCurvedPower, displayPower, c0, c1, myMarble and myMarble.Position or nil, camera, dt)
 
 	local baseY = (ArenaConfig.SurfaceY or 0) + (ArenaConfig.MarbleDiameter or 1.0) * 0.5
 	local hoverThreshold = baseY + 0.18
@@ -2108,15 +2359,23 @@ RunService.RenderStepped:Connect(function(dt: number)
 			if showTags and e and not e.eliminated then
 				local tag = getOrCreateMarbleTag(ownerKey)
 				if e.isHunter then
-					tag.bb.Adornee = m
-					tag.bb.Enabled = true
-					tag.hunterPill.Visible = true
+					-- Float the 3D Sculta Stud "!" cleanly above the Hunter's marble facing the camera
+					local bob = math.sin(nowClock * 4.8) * 0.09
+					local pulse = math.sin(nowClock * 6.5) * 0.5 + 0.5
+					local sway = math.sin(nowClock * 2.6) * 0.08
+					local baseCenter = m.Position + Vector3.new(0, 1.58 + bob, 0)
+					local camPos = camera.CFrame.Position
+					local flatLookTarget = Vector3.new(camPos.X, baseCenter.Y, camPos.Z)
+					local facingCF = ((flatLookTarget - baseCenter).Magnitude > 0.05)
+						and CFrame.lookAt(baseCenter, flatLookTarget)
+						or CFrame.new(baseCenter)
+					StudExclamation.SetPivot(tag.exclamationRig, facingCF * CFrame.Angles(0, 0, sway))
+					StudExclamation.SetVisible(tag.exclamationRig, true, pulse)
 					for _, rig in tag.heartRigs do
 						StudHeart.SetState(rig, false, rig.active, 0)
 					end
 				else
-					tag.bb.Enabled = false
-					tag.hunterPill.Visible = false
+					StudExclamation.SetVisible(tag.exclamationRig, false, 0)
 					local curH = e.hearts or (ArenaConfig.MaxHearts or 3)
 					if curH < tag.lastHearts then
 						tag.flashTimer = 0.45
@@ -2232,7 +2491,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 	for k, tag in marbleTags do
 		local e = entryByKey[k]
 		if (not showTags) or (not seenKeys[k]) or (not e) or e.eliminated then
-			tag.bb.Enabled = false
+			StudExclamation.SetVisible(tag.exclamationRig, false, 0)
 			for _, rig in tag.heartRigs do
 				StudHeart.SetState(rig, false, rig.active, 0)
 			end
@@ -2258,7 +2517,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 		end
 	end
 
-	if skillWidget.Visible and hudSkillRig then
+	if doSlowAnim and skillWidget.Visible and hudSkillRig then
 		local me = entryByKey[myKey]
 		local cd = (me and me.skillCooldown) or 0
 		local cSign = (me and me.curveSign) or 1
@@ -2273,6 +2532,14 @@ RunService.RenderStepped:Connect(function(dt: number)
 		myKey,
 		shootable and getFlatAimDirection() or nil
 	)
+	local hunterKeyNow: string? = nil
+	for _, entry in (state.scoreboard or {}) do
+		if entry.isHunter and not entry.eliminated then
+			hunterKeyNow = entry.key
+			break
+		end
+	end
+	MarbleVFXController.SyncRollingVFX(activeFolder, hunterKeyNow)
 
 	if shootable and myMarble then
 		local me = entryByKey[myKey]
@@ -2281,8 +2548,24 @@ RunService.RenderStepped:Connect(function(dt: number)
 		local arcCol = pCol
 		if myArmed == "CrimsonDrive" then
 			arcCol = Color3.fromRGB(255, 64, 52)
+		elseif myArmed == "ThunderFlash" then
+			arcCol = Color3.fromRGB(255, 222, 36)
 		elseif myArmed == "TidalCurve" then
 			arcCol = Color3.fromRGB(22, 198, 255)
+		elseif myArmed == "SolarNova" then
+			arcCol = Color3.fromRGB(52, 214, 255)
+		elseif myArmed == "ShadowSplit" then
+			arcCol = Color3.fromRGB(250, 122, 26)
+		elseif myArmed == "RubberRicochet" then
+			arcCol = Color3.fromRGB(255, 118, 144)
+		elseif myArmed == "AeroGyro" then
+			arcCol = Color3.fromRGB(46, 240, 210)
+		elseif myArmed == "CrescentWave" then
+			arcCol = Color3.fromRGB(41, 209, 255)
+		elseif myArmed == "ClapSwap" then
+			arcCol = Color3.fromRGB(188, 66, 255)
+		elseif myArmed == "ChronoFreeze" then
+			arcCol = Color3.fromRGB(42, 238, 134)
 		end
 		local launchVel = computeLaunchVelocity(chargePower)
 		updateDashedTrajectory(myMarble.Position, launchVel, arcCol, myArmed, myCurveSign)
@@ -2315,6 +2598,9 @@ RunService.RenderStepped:Connect(function(dt: number)
 
 	-- If player is on the Sala as an Avatar and NOT using close-up spectate cam, hand control to Roblox Custom camera!
 	if (not aliveInMatch) and salaHum and (not closeSpectateMode) then
+		if localPlayer:GetAttribute("PracticeTableActive") == true then
+			return
+		end
 		if frozenWalkHumanoid and frozenWalkHumanoid.Parent then
 			frozenWalkHumanoid.WalkSpeed = 16
 			frozenWalkHumanoid.JumpPower = 50
@@ -2339,8 +2625,8 @@ RunService.RenderStepped:Connect(function(dt: number)
 		local chosen = targets[spectateCursor]
 		local specMarble = chosen and getMarbleByKey(chosen.key) or turnMarble
 		if chosen then
-			local statusTag = chosen.isHunter and "🔥 เป็นอี!" or string.format("♥%d", chosen.hearts or 3)
-			specTargetLbl.Text = string.format("👁️ %s • %s", tostring(chosen.name), statusTag)
+			local statusTag = chosen.isHunter and "เป็นอี!" or string.format("♥%d", chosen.hearts or 3)
+			specTargetLbl.Text = string.format("%s • %s", tostring(chosen.name), statusTag)
 		end
 		if specMarble then
 			local focusPos = Vector3.new(specMarble.Position.X, math.max(0.25, specMarble.Position.Y), specMarble.Position.Z)
@@ -2359,8 +2645,8 @@ RunService.RenderStepped:Connect(function(dt: number)
 			targetCF = CFrame.lookAt(Vector3.new(0, 38, 30), Vector3.new(0, 0, 0))
 		end
 	elseif (not aliveInMatch) and (state.phase == "Lobby" or state.phase == "MapVote" or state.phase == "RoundEnd") then
-		-- Smooth Sala balcony vista while Avatar finishes loading onto the Sala
-		targetCF = CFrame.lookAt(Vector3.new(0, 23.5, 55.0), Vector3.new(0, 1.5, 0))
+		-- Smooth Matchmaking Plaza vista while Avatar finishes loading onto the Plaza (0, 320, 480)
+		targetCF = CFrame.lookAt(Vector3.new(0, 334.0, 502.0), Vector3.new(0, 322.5, 456.0))
 	elseif spectating or overviewMode or state.phase == "RoundStart" then
 		targetCF = CFrame.lookAt(Vector3.new(0, 44, 34), Vector3.new(0, 0, -2))
 	elseif myMarble then

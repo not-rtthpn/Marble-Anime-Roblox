@@ -73,6 +73,40 @@ local function applyCollisionGroups(mapModel: Instance)
 		for _, desc in catchers:GetDescendants() do
 			if desc:IsA("BasePart") then
 				desc.CollisionGroup = "MarbleBarrier"
+				desc.CastShadow = false
+			end
+		end
+	end
+end
+
+local function optimizeShadows(mapModel: Instance)
+	-- Disable shadows on Outer_Diorama, boundaries, and small decorative cover props to cut GPU shadow pass cost
+	for _, folderName in { "Outer_Diorama", "Arena_Boundaries" } do
+		local f = mapModel:FindFirstChild(folderName)
+		if f then
+			for _, desc in f:GetDescendants() do
+				if desc:IsA("BasePart") then
+					desc.CastShadow = false
+				end
+			end
+		end
+	end
+	local grid = mapModel:FindFirstChild("Arena_Grid")
+	if grid then
+		for _, desc in grid:GetDescendants() do
+			if desc:IsA("BasePart") then
+				desc.CastShadow = false
+			end
+		end
+	end
+	local cover = mapModel:FindFirstChild("Arena_TerrainAndCover")
+	if cover then
+		for _, desc in cover:GetDescendants() do
+			if desc:IsA("BasePart") then
+				local s = desc.Size
+				if math.max(s.X, s.Y, s.Z) < 3.0 then
+					desc.CastShadow = false
+				end
 			end
 		end
 	end
@@ -132,6 +166,7 @@ function MapManager.LoadMap(mapId: string)
 	parked.Parent = ServerStorage
 
 	applyCollisionGroups(cloned)
+	optimizeShadows(cloned)
 	for _, desc in parked:GetDescendants() do
 		if desc:IsA("BasePart") and desc.CanCollide then
 			desc.CollisionGroup = "Arena"

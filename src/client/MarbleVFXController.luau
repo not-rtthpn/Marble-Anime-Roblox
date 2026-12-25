@@ -499,6 +499,114 @@ function MarbleVFXController.PlaySkillVFX(pos: Vector3, payload: any)
 			startShake(0.36, 0.20)
 		end
 
+	elseif skillId == "ThunderFlash" then
+		if action == "Launch" then
+			local dir = arrToVec3(payload.dir, Vector3.new(0, 0, -1))
+			if dir.Magnitude < 0.01 then dir = Vector3.new(0, 0, -1) else dir = dir.Unit end
+			local lookCF = CFrame.lookAt(pos, pos + dir)
+
+			-- Stud thunder sheath afterimage burst
+			spawnTemporarySkillModel("ThunderFlash", lookCF, 0.90, 0.36, 1, false)
+
+			-- 3 Staggered Cyan/Gold shock rings
+			for i = 0, 2 do
+				task.delay(i * 0.04, function()
+					local ringPos = pos + dir * (0.7 + i * 1.7)
+					local ringCF = CFrame.lookAt(ringPos, ringPos + dir) * CFrame.Angles(0, math.rad(90), 0)
+					local col = (i % 2 == 0) and Color3.fromRGB(255, 232, 72) or Color3.fromRGB(64, 224, 255)
+					spawnShockwave(ringPos, col, 0.85, 4.0 + i * 0.55, 0.22, ringCF)
+				end)
+			end
+
+			-- Zigzag neon lightning streak forward
+			local right = dir:Cross(Vector3.new(0, 1, 0))
+			if right.Magnitude < 0.01 then right = Vector3.new(1, 0, 0) else right = right.Unit end
+			local segCount = 5
+			local totalLen = 12.0
+			local prevPt = pos
+			for s = 1, segCount do
+				local frac = s / segCount
+				local jitter = (s < segCount) and right * ((s % 2 == 0 and 1 or -1) * rng:NextNumber(0.35, 0.85)) or Vector3.zero
+				local nextPt = pos + dir * (totalLen * frac) + jitter
+				local delta = nextPt - prevPt
+				local bolt = Instance.new("Part")
+				bolt.Name = "ThunderLaunchBolt"
+				bolt.Anchored = true
+				bolt.CanCollide = false
+				bolt.CanQuery = false
+				bolt.CanTouch = false
+				bolt.CastShadow = false
+				bolt.Material = Enum.Material.Neon
+				bolt.Color = (s % 2 == 0) and Color3.fromRGB(64, 228, 255) or Color3.fromRGB(255, 232, 68)
+				bolt.Transparency = 0.08
+				bolt.Size = Vector3.new(0.24, 0.24, delta.Magnitude + 0.12)
+				bolt.CFrame = CFrame.lookAt(prevPt + delta * 0.5, nextPt)
+				bolt.Parent = folder
+				local tw = TweenService:Create(
+					bolt,
+					TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+					{ Size = Vector3.new(0.05, 0.05, delta.Magnitude + 0.2), Transparency = 1 }
+				)
+				tw:Play()
+				tw.Completed:Connect(function()
+					if bolt.Parent then bolt:Destroy() end
+				end)
+				prevPt = nextPt
+			end
+
+			spawnGlintBurst(pos, Color3.fromRGB(255, 240, 110), Color3.fromRGB(64, 228, 255), 16)
+			startShake(0.34, 0.18)
+		elseif action == "Impact" then
+			spawnShockwave(pos, Color3.fromRGB(255, 228, 64), 1.0, 5.8, 0.26)
+			spawnShockwave(pos + Vector3.new(0, 0.12, 0), Color3.fromRGB(62, 222, 255), 0.7, 4.4, 0.22)
+			spawnGlintBurst(pos, Color3.fromRGB(255, 248, 160), Color3.fromRGB(62, 222, 255), 18)
+			launchShards(pos, 9, Color3.fromRGB(255, 214, 38), Color3.fromRGB(62, 222, 255), Color3.fromRGB(28, 64, 178), 10, 19, 6, 13, 0.80, 0.62, true)
+			startShake(0.38, 0.22)
+		elseif action == "Chain" then
+			local fromPos = arrToVec3(payload.fromPos, pos)
+			local toPos = arrToVec3(payload.toPos, pos + Vector3.new(0, 0, -4))
+			local delta = toPos - fromPos
+			local dist = delta.Magnitude
+			if dist > 0.25 then
+				local fwd = delta.Unit
+				local right = fwd:Cross(Vector3.new(0, 1, 0))
+				if right.Magnitude < 0.01 then right = Vector3.new(1, 0, 0) else right = right.Unit end
+				local segs = math.clamp(math.floor(dist / 2.2), 3, 8)
+				local prev = fromPos
+				for s = 1, segs do
+					local frac = s / segs
+					local zig = (s < segs) and right * ((s % 2 == 0 and 1 or -1) * rng:NextNumber(0.45, 0.95)) or Vector3.zero
+					local nxt = fromPos + delta * frac + zig
+					local d = nxt - prev
+					local bolt = Instance.new("Part")
+					bolt.Name = "ThunderChainBolt"
+					bolt.Anchored = true
+					bolt.CanCollide = false
+					bolt.CanQuery = false
+					bolt.CanTouch = false
+					bolt.CastShadow = false
+					bolt.Material = Enum.Material.Neon
+					bolt.Color = (s % 2 == 0) and Color3.fromRGB(255, 238, 92) or Color3.fromRGB(72, 232, 255)
+					bolt.Transparency = 0.05
+					bolt.Size = Vector3.new(0.28, 0.28, d.Magnitude + 0.14)
+					bolt.CFrame = CFrame.lookAt(prev + d * 0.5, nxt)
+					bolt.Parent = folder
+					local tw = TweenService:Create(
+						bolt,
+						TweenInfo.new(0.30, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+						{ Size = Vector3.new(0.05, 0.05, d.Magnitude + 0.18), Transparency = 1 }
+					)
+					tw:Play()
+					tw.Completed:Connect(function()
+						if bolt.Parent then bolt:Destroy() end
+					end)
+					prev = nxt
+				end
+				spawnShockwave(toPos, Color3.fromRGB(255, 230, 72), 0.7, 3.6, 0.22)
+				spawnGlintBurst(toPos, Color3.fromRGB(255, 248, 160), Color3.fromRGB(64, 224, 255), 10)
+			end
+		end
+
 	elseif skillId == "TidalCurve" then
 		local sign = tonumber(payload.curveSign) or 1
 		local ownerKey = tostring(payload.ownerKey or "")
@@ -631,6 +739,86 @@ function MarbleVFXController.PlaySkillVFX(pos: Vector3, payload: any)
 
 		spawnGlintBurst(pos, Color3.fromRGB(250, 208, 90), Color3.fromRGB(178, 86, 255), 16)
 		startShake(0.28, 0.22)
+
+	elseif skillId == "ClapSwap" then
+		local fromPos = arrToVec3(payload.fromPos, pos)
+		local toPos = arrToVec3(payload.toPos, pos)
+		spawnTemporarySkillModel("ClapSwap", CFrame.new(fromPos), 0.95, 0.55, 1, false)
+		spawnTemporarySkillModel("ClapSwap", CFrame.new(toPos), 0.95, 0.55, 1, false)
+		spawnShockwave(fromPos, Color3.fromRGB(189, 66, 255), 0.8, 5.2, 0.28)
+		spawnShockwave(toPos, Color3.fromRGB(232, 148, 255), 0.8, 5.2, 0.28)
+		spawnGlintBurst(fromPos, Color3.new(1, 1, 1), Color3.fromRGB(189, 66, 255), 18)
+		spawnGlintBurst(toPos, Color3.fromRGB(240, 180, 255), Color3.fromRGB(120, 40, 220), 18)
+		startShake(0.32, 0.20)
+
+	elseif skillId == "SolarNova" then
+		spawnTemporarySkillModel("SolarNova", CFrame.new(pos), 1.05, 0.72, 1, false)
+		spawnShockwave(pos, Color3.fromRGB(52, 214, 255), 1.2, 12.0, 0.34)
+		spawnShockwave(pos + Vector3.new(0, 0.14, 0), Color3.fromRGB(255, 214, 30), 0.8, 9.0, 0.30)
+		spawnGlintBurst(pos, Color3.fromRGB(255, 248, 175), Color3.fromRGB(52, 214, 255), 24)
+		launchShards(pos, 10, Color3.fromRGB(255, 214, 30), Color3.fromRGB(52, 214, 255), Color3.new(1, 1, 1), 10, 22, 7, 15, 0.88, 0.72, true)
+		startShake(0.42, 0.26)
+
+	elseif skillId == "ShadowSplit" then
+		spawnTemporarySkillModel("ShadowSplit", CFrame.new(pos), 0.90, 0.42, 1, false)
+		spawnShockwave(pos, Color3.fromRGB(250, 122, 26), 0.9, 4.6, 0.24)
+		spawnGlintBurst(pos, Color3.fromRGB(61, 224, 255), Color3.fromRGB(250, 122, 26), 14)
+
+	elseif skillId == "RubberRicochet" then
+		spawnShockwave(pos, Color3.fromRGB(255, 118, 144), 0.7, 3.8, 0.22)
+		spawnShockwave(pos + Vector3.new(0, 0.1, 0), Color3.fromRGB(245, 248, 255), 0.5, 2.8, 0.18)
+		spawnGlintBurst(pos, Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 118, 144), 10)
+		startShake(0.18, 0.12)
+
+	elseif skillId == "AeroGyro" then
+		spawnTemporarySkillModel("AeroGyro", CFrame.new(pos), 0.82, 0.38, 1, false)
+		spawnShockwave(pos, Color3.fromRGB(46, 240, 210), 0.8, 4.2, 0.24)
+		spawnGlintBurst(pos, Color3.fromRGB(36, 220, 255), Color3.fromRGB(56, 246, 184), 12)
+
+	elseif skillId == "ChronoFreeze" then
+		spawnTemporarySkillModel("ChronoFreeze", CFrame.new(pos), 1.15, 0.95, 1, false)
+		for i = 0, 2 do
+			task.delay(i * 0.08, function()
+				local col = (i == 1) and Color3.fromRGB(245, 199, 46) or Color3.fromRGB(41, 240, 133)
+				spawnShockwave(Vector3.new(pos.X, 0.12 + i * 0.08, pos.Z), col, 1.4, 18.0 - i * 3.0, 0.42)
+			end)
+		end
+		spawnGlintBurst(pos, Color3.fromRGB(245, 199, 46), Color3.fromRGB(41, 240, 133), 24)
+		startShake(0.36, 0.28)
+
+	elseif skillId == "CrescentWave" then
+		local dir = arrToVec3(payload.dir, Vector3.new(0, 0, -1))
+		if dir.Magnitude < 0.01 then dir = Vector3.new(0, 0, -1) else dir = dir.Unit end
+		local lookCF = CFrame.lookAt(pos, pos + dir)
+		spawnTemporarySkillModel("CrescentWave", lookCF, 1.0, 0.50, 1, false)
+		local wave = Instance.new("Part")
+		wave.Name = "CrescentWaveBlade"
+		wave.Anchored = true
+		wave.CanCollide = false
+		wave.CanQuery = false
+		wave.CanTouch = false
+		wave.CastShadow = false
+		wave.Material = Enum.Material.Neon
+		wave.Color = Color3.fromRGB(41, 209, 255)
+		wave.Transparency = 0.12
+		wave.Size = Vector3.new(3.6, 2.4, 0.45)
+		wave.CFrame = lookCF * CFrame.new(0, 0.8, -1.0)
+		wave.Parent = folder
+		local tw = TweenService:Create(
+			wave,
+			TweenInfo.new(0.42, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{
+				CFrame = lookCF * CFrame.new(0, 0.8, -12.0),
+				Size = Vector3.new(5.2, 2.8, 0.22),
+				Transparency = 1,
+			}
+		)
+		tw:Play()
+		tw.Completed:Connect(function()
+			if wave.Parent then wave:Destroy() end
+		end)
+		spawnGlintBurst(pos, Color3.new(1, 1, 1), Color3.fromRGB(41, 209, 255), 18)
+		startShake(0.34, 0.22)
 	end
 end
 
@@ -659,6 +847,303 @@ end
 function MarbleVFXController.PlayFeint(pos: Vector3)
 	spawnShockwave(pos, Color3.fromRGB(196, 128, 255), 0.5, 2.4, 0.18)
 	spawnGlintBurst(pos, Color3.new(1, 1, 1), Color3.fromRGB(168, 96, 255), 6)
+end
+
+-- Directional 3D sonic ring + kinetic spark spray when a marble is flicked!
+function MarbleVFXController.PlayFlickLaunch(pos: Vector3, payload: any)
+	local dir = Vector3.new(0, 0, -1)
+	local speed = 35
+	local colA = Color3.fromRGB(255, 212, 82)
+	local colB = Color3.fromRGB(255, 255, 255)
+	local isHunter = false
+	if type(payload) == "table" then
+		dir = arrToVec3(payload.dir, dir)
+		if dir.Magnitude > 0.01 then dir = dir.Unit else dir = Vector3.new(0, 0, -1) end
+		speed = tonumber(payload.speed) or 35
+		colA = rgbToColor(payload.primary, colA)
+		colB = rgbToColor(payload.secondary, colB)
+		isHunter = payload.isHunter == true
+	end
+	if isHunter then
+		colA = Color3.fromRGB(255, 72, 42)
+		colB = Color3.fromRGB(255, 224, 90)
+	end
+
+	local powerAlpha = math.clamp((speed - 12) / 72, 0.15, 1.0)
+	local folder = getVfxFolder()
+
+	-- Directional launch sonic ring perpendicular to flick velocity
+	local ring = Instance.new("Part")
+	ring.Name = "FlickSonicRing"
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Size = Vector3.new(0.14, 0.7, 0.7)
+	ring.Material = Enum.Material.Neon
+	ring.Color = colA
+	ring.Transparency = 0.12
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanQuery = false
+	ring.CastShadow = false
+	local lookCF = CFrame.lookAt(pos + dir * 0.25, pos + dir * 2.0) * CFrame.Angles(0, math.rad(90), 0)
+	ring.CFrame = lookCF
+	ring.Parent = folder
+
+	local endDiam = 2.0 + powerAlpha * 2.8
+	local tw = TweenService:Create(ring, TweenInfo.new(0.24 + powerAlpha * 0.10, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.04, endDiam, endDiam),
+		CFrame = CFrame.lookAt(pos - dir * (0.4 + powerAlpha * 0.6), pos + dir * 2.0) * CFrame.Angles(0, math.rad(90), 0),
+		Transparency = 1,
+	})
+	tw:Play()
+	tw.Completed:Connect(function()
+		if ring.Parent then ring:Destroy() end
+	end)
+
+	-- High-power / Hunter second golden outer shockwave + subtle camera kick
+	if powerAlpha >= 0.55 or isHunter then
+		spawnShockwave(pos + Vector3.new(0, -0.35, 0), colB, 0.6, 2.8 + powerAlpha * 2.2, 0.26)
+		startShake(0.12 + powerAlpha * 0.12, 0.14)
+	end
+
+	-- Backward kinetic launch sparks
+	local sparkAnchor = Instance.new("Part")
+	sparkAnchor.Size = Vector3.new(0.2, 0.2, 0.2)
+	sparkAnchor.Transparency = 1
+	sparkAnchor.Anchored = true
+	sparkAnchor.CanCollide = false
+	sparkAnchor.CanQuery = false
+	sparkAnchor.CFrame = CFrame.lookAt(pos, pos - dir)
+	sparkAnchor.Parent = folder
+
+	local pe = Instance.new("ParticleEmitter")
+	pe.Color = ColorSequence.new(colB, colA)
+	pe.LightEmission = 1
+	pe.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.22 + powerAlpha * 0.14),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	pe.Lifetime = NumberRange.new(0.18, 0.36)
+	pe.Speed = NumberRange.new(7 + powerAlpha * 14, 14 + powerAlpha * 22)
+	pe.SpreadAngle = Vector2.new(34, 24)
+	pe.Drag = 4.5
+	pe.EmissionDirection = Enum.NormalId.Front
+	pe.Rate = 0
+	pe.Parent = sparkAnchor
+	pe:Emit(math.floor(8 + powerAlpha * 14))
+
+	task.delay(0.55, function()
+		if sparkAnchor.Parent then sparkAnchor:Destroy() end
+	end)
+end
+
+-- Client-side speed-scaled rolling VFX rig (sparks + dirt dust + dynamic trail + landing puff + Hunter blaze!)
+type RollRig = {
+	sparkEmitter: ParticleEmitter,
+	dustEmitter: ParticleEmitter,
+	glowLight: PointLight,
+	prevVy: number,
+	wasAirborne: boolean,
+	basePrimary: Color3,
+	baseSecondary: Color3,
+	isHunterVisual: boolean,
+}
+
+local _rollRigs: { [BasePart]: RollRig } = {}
+
+local function getOrCreateRollRig(marble: BasePart, overridePrimary: Color3?, overrideSecondary: Color3?): RollRig
+	local existing = _rollRigs[marble]
+	if existing and existing.sparkEmitter.Parent then
+		return existing
+	end
+
+	local pc = overridePrimary or marble:GetAttribute("PrimaryColor")
+	local sc = overrideSecondary or marble:GetAttribute("SecondaryColor")
+	local colA = (typeof(pc) == "Color3") and pc or marble.Color
+	local colB = (typeof(sc) == "Color3") and sc or Color3.fromRGB(255, 240, 195)
+
+	local att = marble:FindFirstChild("RollVFXAttach") :: Attachment?
+	if not att then
+		att = Instance.new("Attachment")
+		att.Name = "RollVFXAttach"
+		att.Parent = marble
+	end
+
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Name = "RollSparks"
+	sparks.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.35, colA),
+		ColorSequenceKeypoint.new(1, colB),
+	})
+	sparks.LightEmission = 1
+	sparks.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.20),
+		NumberSequenceKeypoint.new(0.5, 0.12),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	sparks.Transparency = NumberSequence.new(0.05, 1)
+	sparks.Lifetime = NumberRange.new(0.18, 0.38)
+	sparks.Speed = NumberRange.new(1.2, 4.2)
+	sparks.SpreadAngle = Vector2.new(180, 180)
+	sparks.Drag = 3.2
+	sparks.Rate = 0
+	sparks.Parent = att
+
+	local dust = Instance.new("ParticleEmitter")
+	dust.Name = "RollDirtDust"
+	dust.Color = ColorSequence.new(Color3.fromRGB(216, 188, 146), Color3.fromRGB(168, 138, 102))
+	dust.LightEmission = 0
+	dust.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.24),
+		NumberSequenceKeypoint.new(0.5, 0.56),
+		NumberSequenceKeypoint.new(1, 0.85),
+	})
+	dust.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.52),
+		NumberSequenceKeypoint.new(0.6, 0.78),
+		NumberSequenceKeypoint.new(1, 1.0),
+	})
+	dust.Lifetime = NumberRange.new(0.24, 0.45)
+	dust.Speed = NumberRange.new(0.8, 2.6)
+	dust.SpreadAngle = Vector2.new(180, 45)
+	dust.Acceleration = Vector3.new(0, 2.2, 0)
+	dust.Drag = 2.5
+	dust.Rate = 0
+	dust.Parent = att
+
+	local glow = Instance.new("PointLight")
+	glow.Name = "RollSpeedLight"
+	glow.Color = colA
+	glow.Brightness = 0
+	glow.Range = 5.5
+	glow.Shadows = false
+	glow.Parent = marble
+
+	local rig: RollRig = {
+		sparkEmitter = sparks,
+		dustEmitter = dust,
+		glowLight = glow,
+		prevVy = 0,
+		wasAirborne = false,
+		basePrimary = colA,
+		baseSecondary = colB,
+		isHunterVisual = false,
+	}
+	_rollRigs[marble] = rig
+	return rig
+end
+
+local function updateSingleRollRig(marble: BasePart, vel: Vector3, isHunter: boolean, onGround: boolean)
+	local rig = getOrCreateRollRig(marble)
+	local speed = vel.Magnitude
+	local horizSpeed = Vector3.new(vel.X, 0, vel.Z).Magnitude
+
+	-- Toggle Hunter fiery overdrive vs regular marble style palette
+	if rig.isHunterVisual ~= isHunter then
+		rig.isHunterVisual = isHunter
+		local cA = isHunter and Color3.fromRGB(255, 68, 38) or rig.basePrimary
+		local cB = isHunter and Color3.fromRGB(255, 224, 82) or rig.baseSecondary
+		rig.sparkEmitter.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+			ColorSequenceKeypoint.new(0.3, cA),
+			ColorSequenceKeypoint.new(1, cB),
+		})
+		rig.glowLight.Color = cA
+		local trail = marble:FindFirstChildOfClass("Trail")
+		if trail then
+			trail.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+				ColorSequenceKeypoint.new(0.22, cA),
+				ColorSequenceKeypoint.new(1, cB),
+			})
+		end
+	end
+
+	-- Landing impact dust puff when dropping onto dirt
+	if rig.wasAirborne and onGround and rig.prevVy < -5.5 then
+		rig.dustEmitter:Emit(math.clamp(math.floor(math.abs(rig.prevVy) * 0.7), 4, 12))
+		spawnShockwave(marble.Position + Vector3.new(0, -0.4, 0), Color3.fromRGB(224, 198, 154), 0.45, 2.0, 0.22)
+	end
+	rig.wasAirborne = not onGround
+	rig.prevVy = vel.Y
+
+	-- Speed-scaled spark rate, dust rate, glow light, and ribbon trail lifetime!
+	local speedAlpha = math.clamp((speed - 2.8) / 38.0, 0, 1)
+	if speed > 2.8 then
+		rig.sparkEmitter.Rate = (isHunter and 24 or 10) + speedAlpha * (isHunter and 48 or 34)
+		rig.dustEmitter.Rate = (onGround and horizSpeed > 5.5) and (6 + speedAlpha * 24) or 0
+		rig.glowLight.Brightness = (isHunter and 1.1 or 0.35) + speedAlpha * (isHunter and 1.8 or 1.25)
+		rig.glowLight.Range = 5.0 + speedAlpha * 5.0
+	else
+		rig.sparkEmitter.Rate = isHunter and 8 or 0
+		rig.dustEmitter.Rate = 0
+		rig.glowLight.Brightness = isHunter and 0.75 or 0
+	end
+
+	local trail = marble:FindFirstChildOfClass("Trail")
+	if trail then
+		trail.Enabled = speed > 1.8
+		trail.Lifetime = 0.22 + speedAlpha * (isHunter and 0.40 or 0.28)
+	end
+end
+
+function MarbleVFXController.SyncRollingVFX(activeFolder: Instance?, hunterKey: string?)
+	local seen: { [BasePart]: boolean } = {}
+	if activeFolder then
+		for _, ch in activeFolder:GetChildren() do
+			if ch:IsA("BasePart") then
+				seen[ch] = true
+				local ownerKey = ch:GetAttribute("OwnerKey")
+				local isHunter = (hunterKey ~= nil and ownerKey == hunterKey) or (ch:GetAttribute("IsHunter") == true)
+				local onGround = ch.Position.Y <= 0.85
+				updateSingleRollRig(ch, ch.AssemblyLinearVelocity, isHunter, onGround)
+			end
+		end
+	end
+	for marble, rig in _rollRigs do
+		if not seen[marble] or not marble.Parent then
+			if rig.sparkEmitter.Parent then rig.sparkEmitter:Destroy() end
+			if rig.dustEmitter.Parent then rig.dustEmitter:Destroy() end
+			if rig.glowLight.Parent then rig.glowLight:Destroy() end
+			_rollRigs[marble] = nil
+		end
+	end
+end
+
+function MarbleVFXController.UpdatePracticeMarbleVFX(marble: BasePart, vel: Vector3, isHunter: boolean, onGround: boolean, primary: Color3, secondary: Color3)
+	-- Ensure tapered glowing Trail exists on PracticeTable player marble too!
+	if not marble:FindFirstChild("MarbleRollTrail") then
+		local a0 = Instance.new("Attachment")
+		a0.Name = "TrailTop"
+		a0.Position = Vector3.new(0, 0.28, 0)
+		a0.Parent = marble
+		local a1 = Instance.new("Attachment")
+		a1.Name = "TrailBottom"
+		a1.Position = Vector3.new(0, -0.28, 0)
+		a1.Parent = marble
+		local tr = Instance.new("Trail")
+		tr.Name = "MarbleRollTrail"
+		tr.Attachment0 = a0
+		tr.Attachment1 = a1
+		tr.FaceCamera = true
+		tr.MinLength = 0.06
+		tr.LightEmission = 0.85
+		tr.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+			ColorSequenceKeypoint.new(0.25, primary),
+			ColorSequenceKeypoint.new(1, secondary),
+		})
+		tr.WidthScale = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1.0),
+			NumberSequenceKeypoint.new(0.5, 0.55),
+			NumberSequenceKeypoint.new(1, 0.0),
+		})
+		tr.Transparency = NumberSequence.new(0.15, 1.0)
+		tr.Lifetime = 0.34
+		tr.Parent = marble
+	end
+	getOrCreateRollRig(marble, primary, secondary)
+	updateSingleRollRig(marble, vel, isHunter, onGround)
 end
 
 return MarbleVFXController

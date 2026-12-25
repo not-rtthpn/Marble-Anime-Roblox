@@ -27,18 +27,22 @@ local HIT_COOLDOWN = 0.15
 local groundRayParams = RaycastParams.new()
 groundRayParams.FilterType = Enum.RaycastFilterType.Include
 groundRayParams.IgnoreWater = true
+local _cachedRayMap: Instance? = nil
 
 local function getGroundInfo(pos: Vector3): (boolean, number, boolean)
 	local map = MapManager.GetActiveMap()
 	if not map then
 		return (pos.Y <= 0.68), 0, true
 	end
-	local targets = {}
-	local grid = map:FindFirstChild("Arena_Grid")
-	if grid then table.insert(targets, grid) end
-	local cover = map:FindFirstChild("Arena_TerrainAndCover")
-	if cover then table.insert(targets, cover) end
-	groundRayParams.FilterDescendantsInstances = targets
+	if _cachedRayMap ~= map then
+		_cachedRayMap = map
+		local targets = {}
+		local grid = map:FindFirstChild("Arena_Grid")
+		if grid then table.insert(targets, grid) end
+		local cover = map:FindFirstChild("Arena_TerrainAndCover")
+		if cover then table.insert(targets, cover) end
+		groundRayParams.FilterDescendantsInstances = targets
+	end
 
 	local origin = Vector3.new(pos.X, pos.Y + 0.35, pos.Z)
 	local res = Workspace:Raycast(origin, Vector3.new(0, -1.65, 0), groundRayParams)
@@ -190,22 +194,42 @@ local function buildMarbleVisuals(marble: Part, colorOrStyle: any)
 		)
 	end
 
+	marble:SetAttribute("PrimaryColor", style.primary)
+	marble:SetAttribute("SecondaryColor", style.secondary)
+
 	local att0 = Instance.new("Attachment")
-	att0.Position = Vector3.new(0, 0.22, 0)
+	att0.Name = "TrailTop"
+	att0.Position = Vector3.new(0, 0.34, 0)
 	att0.Parent = marble
 
 	local att1 = Instance.new("Attachment")
-	att1.Position = Vector3.new(0, -0.22, 0)
+	att1.Name = "TrailBottom"
+	att1.Position = Vector3.new(0, -0.34, 0)
 	att1.Parent = marble
 
 	local trail = Instance.new("Trail")
+	trail.Name = "MarbleRollTrail"
 	trail.Attachment0 = att0
 	trail.Attachment1 = att1
-	trail.Lifetime = 0.14
-	trail.MinLength = 0.15
-	trail.Color = ColorSequence.new(style.primary, style.secondary)
-	trail.Transparency = NumberSequence.new(0.35, 1.0)
-	trail.LightEmission = 0.35
+	trail.Lifetime = 0.36
+	trail.MinLength = 0.08
+	trail.FaceCamera = true
+	trail.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.22, style.primary),
+		ColorSequenceKeypoint.new(1, style.secondary),
+	})
+	trail.WidthScale = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1.0),
+		NumberSequenceKeypoint.new(0.45, 0.62),
+		NumberSequenceKeypoint.new(1, 0.0),
+	})
+	trail.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.14),
+		NumberSequenceKeypoint.new(0.65, 0.52),
+		NumberSequenceKeypoint.new(1, 1.0),
+	})
+	trail.LightEmission = 0.85
 	trail.Parent = marble
 end
 
@@ -295,6 +319,18 @@ function MarblePhysicsService.SpawnMarble(name: string, position: Vector3, color
 		curveTimer = 0,
 		curveSign = 1,
 		crimsonBoost = false,
+		thunderBoost = false,
+		thunderChainUsed = false,
+		solarNova = false,
+		solarNovaUsed = false,
+		ricochetBounces = 0,
+		ricochetLastBounceAt = 0,
+		gyroHoming = false,
+		gyroIsHunter = false,
+		crescentWave = false,
+		crescentWaveUsed = false,
+		crescentDir = Vector3.new(0, 0, -1),
+		frozenTimer = 0,
 	}
 	if MarblePhysicsService._activeZone and MarblePhysicsService._activeZone.trackItem then
 		MarblePhysicsService._activeZone:trackItem(marble)
@@ -361,6 +397,100 @@ function MarblePhysicsService.HasCrimsonBoost(marble: BasePart?): boolean
 	return (st ~= nil and st.crimsonBoost == true)
 end
 
+function MarblePhysicsService.HasThunderBoost(marble: BasePart?): boolean
+	if not marble then return false end
+	local st = MarblePhysicsService._marbleStates[marble]
+	return (st ~= nil and st.thunderBoost == true)
+end
+
+function MarblePhysicsService.CanThunderChain(marble: BasePart?): boolean
+	if not marble then return false end
+	local st = MarblePhysicsService._marbleStates[marble]
+	return (st ~= nil and st.thunderBoost == true and not st.thunderChainUsed)
+end
+
+function MarblePhysicsService.ConsumeSolarNova(marble: BasePart?): boolean
+	if not marble then return false end
+	local st = MarblePhysicsService._marbleStates[marble]
+	if st and st.solarNova and not st.solarNovaUsed then
+		st.solarNovaUsed = true
+		return true
+	end
+	return false
+end
+
+function MarblePhysicsService.ConsumeCrescentWave(marble: BasePart?): (boolean, Vector3)
+	if not marble then return false, Vector3.new(0, 0, -1) end
+	local st = MarblePhysicsService._marbleStates[marble]
+	if st and st.crescentWave and not st.crescentWaveUsed then
+		st.crescentWaveUsed = true
+		return true, (st.crescentDir or Vector3.new(0, 0, -1))
+	end
+	return false, Vector3.new(0, 0, -1)
+end
+
+function MarblePhysicsService.FreezeMarble(marble: BasePart?, duration: number)
+	if not marble or not marble.Parent then return end
+	local st = MarblePhysicsService._marbleStates[marble]
+	if st then
+		st.frozenTimer = math.max(st.frozenTimer or 0, duration)
+	end
+	marble.AssemblyLinearVelocity = Vector3.zero
+	marble.AssemblyAngularVelocity = Vector3.zero
+end
+
+function MarblePhysicsService.SpawnShadowClone(sourceMarble: BasePart, style: any, dirVec: Vector3, speed: number, ownerKey: string)
+	local map = MapManager.GetActiveMap()
+	if not map then return end
+	local container = map:FindFirstChild("Gameplay_Runtime") and map.Gameplay_Runtime:FindFirstChild("ActiveMarbles")
+	if not container then return end
+
+	local clone = Instance.new("Part")
+	clone.Name = "ShadowClone_" .. ownerKey
+	clone.Shape = Enum.PartType.Ball
+	clone.Size = Vector3.new(ArenaConfig.MarbleDiameter, ArenaConfig.MarbleDiameter, ArenaConfig.MarbleDiameter)
+	clone.Position = sourceMarble.Position + dirVec * 1.15
+	clone.Material = Enum.Material.Neon
+	clone.Color = (type(style) == "table" and style.secondary) or Color3.fromRGB(62, 224, 255)
+	clone.Transparency = 0.28
+	clone.CustomPhysicalProperties = PhysicalProperties.new(0.55, 0.16, 0.45, 1.0, 1.0)
+	clone.CollisionGroup = "Marbles"
+	clone.CanCollide = true
+	clone.CanTouch = true
+	clone.CanQuery = false
+	clone:SetAttribute("IsShadowClone", true)
+	clone:SetAttribute("OwnerKey", ownerKey)
+	clone.Parent = container
+	if clone:CanSetNetworkOwnership() then
+		clone:SetNetworkOwner(nil)
+	end
+	local cloneSpd = math.clamp(speed * 0.92, 22, 92)
+	clone.AssemblyLinearVelocity = Vector3.new(dirVec.X * cloneSpd, math.clamp(dirVec.Y * 0.4, 0, 6), dirVec.Z * cloneSpd)
+
+	MarblePhysicsService._roundTrove:Add(clone)
+	task.delay(2.2, function()
+		if clone.Parent then
+			clone:Destroy()
+		end
+	end)
+end
+
+function MarblePhysicsService.TriggerThunderChain(marble: BasePart, targetPos: Vector3, powerMult: number?): boolean
+	if not marble or not marble.Parent or marble.Anchored then return false end
+	local st = MarblePhysicsService._marbleStates[marble]
+	if not st or not st.thunderBoost or st.thunderChainUsed then return false end
+	st.thunderChainUsed = true
+	st.zeroGravTimer = 0.25
+	st.slowTimer = 0
+	local delta = Vector3.new(targetPos.X - marble.Position.X, 0, targetPos.Z - marble.Position.Z)
+	if delta.Magnitude < 0.05 then return false end
+	local pMult = (type(powerMult) == "number") and math.clamp(powerMult, 1.0, 1.2) or 1.0
+	local chainSpeed = math.clamp(78 * pMult, 70, 96)
+	local dir = delta.Unit
+	marble.AssemblyLinearVelocity = Vector3.new(dir.X * chainSpeed, 2.2, dir.Z * chainSpeed)
+	return true
+end
+
 function MarblePhysicsService.BrakeMarble(marble: BasePart)
 	if not marble or not marble.Parent then return end
 	local st = MarblePhysicsService._marbleStates[marble]
@@ -368,6 +498,14 @@ function MarblePhysicsService.BrakeMarble(marble: BasePart)
 		st.zeroGravTimer = 0
 		st.curveTimer = 0
 		st.crimsonBoost = false
+		st.thunderBoost = false
+		st.thunderChainUsed = false
+		st.solarNova = false
+		st.solarNovaUsed = false
+		st.ricochetBounces = 0
+		st.gyroHoming = false
+		st.crescentWave = false
+		st.crescentWaveUsed = false
 		st.slowTimer = 0.5
 	end
 	local pos = marble.Position
@@ -460,6 +598,15 @@ function MarblePhysicsService.SetMarbleHover(marble: BasePart, enabled: boolean,
 			st.zeroGravTimer = 0
 			st.curveTimer = 0
 			st.crimsonBoost = false
+			st.thunderBoost = false
+			st.thunderChainUsed = false
+			st.solarNova = false
+			st.solarNovaUsed = false
+			st.ricochetBounces = 0
+			st.gyroHoming = false
+			st.crescentWave = false
+			st.crescentWaveUsed = false
+			st.frozenTimer = 0
 		end
 		marble:SetAttribute("ScoredInHole", false)
 	else
@@ -498,6 +645,8 @@ function MarblePhysicsService.StopAllMarbles()
 			st.zeroGravTimer = 0
 			st.curveTimer = 0
 			st.crimsonBoost = false
+			st.thunderBoost = false
+			st.thunderChainUsed = false
 		end
 	end
 end
@@ -505,10 +654,25 @@ end
 function MarblePhysicsService.LaunchMarble(marble: BasePart, velocity: Vector3, skillOpts: any?)
 	local vel = velocity
 	local isCrimson = (type(skillOpts) == "table" and skillOpts.skillId == "CrimsonDrive")
+	local isThunder = (type(skillOpts) == "table" and skillOpts.skillId == "ThunderFlash")
 	local isTidal = (type(skillOpts) == "table" and skillOpts.skillId == "TidalCurve")
-	local maxSpd = isCrimson and 138 or ArenaConfig.MaxLaunchSpeed
-	if isCrimson then
-		vel = Vector3.new(vel.X * 1.28, math.clamp(vel.Y * 0.25, -1.0, 4.0), vel.Z * 1.28)
+	local isSolarNova = (type(skillOpts) == "table" and skillOpts.skillId == "SolarNova")
+	local isRicochet = (type(skillOpts) == "table" and skillOpts.skillId == "RubberRicochet")
+	local isGyro = (type(skillOpts) == "table" and skillOpts.skillId == "AeroGyro")
+	local isCrescent = (type(skillOpts) == "table" and skillOpts.skillId == "CrescentWave")
+	local isStraightBoost = isCrimson or isThunder
+	local pMult = (type(skillOpts) == "table" and type(skillOpts.powerMult) == "number")
+		and math.clamp(skillOpts.powerMult, 1.0, 1.2)
+		or 1.0
+	local maxSpd = isStraightBoost and (138 * pMult) or ArenaConfig.MaxLaunchSpeed
+	if isStraightBoost then
+		local spdScale = (isThunder and 1.32 or 1.28) * pMult
+		vel = Vector3.new(vel.X * spdScale, math.clamp(vel.Y * 0.25, -1.0, 4.0), vel.Z * spdScale)
+	end
+	if isRicochet then
+		marble.CustomPhysicalProperties = PhysicalProperties.new(1.15, 0.10, 0.98, 1.0, 1.2)
+	else
+		marble.CustomPhysicalProperties = MARBLE_PHYS
 	end
 	local maxVy = ArenaConfig.MaxVerticalSpeed or 48
 	if vel.Y > maxVy then
@@ -521,16 +685,46 @@ function MarblePhysicsService.LaunchMarble(marble: BasePart, velocity: Vector3, 
 	end
 	marble.Anchored = false
 	marble:SetNetworkOwner(nil)
+	local flatDir = Vector3.new(vel.X, 0, vel.Z)
 	local st = MarblePhysicsService._marbleStates[marble]
 	if st then
 		st.hovering = false
 		st.slowTimer = 0
-		st.zeroGravTimer = isCrimson and 0.44 or 0
+		st.zeroGravTimer = isThunder and 0.42 or (isCrimson and 0.44 or 0)
 		st.crimsonBoost = isCrimson
+		st.thunderBoost = isThunder
+		st.thunderChainUsed = false
+		st.solarNova = isSolarNova
+		st.solarNovaUsed = false
+		st.ricochetBounces = isRicochet and 3 or 0
+		st.ricochetLastBounceAt = 0
+		st.gyroHoming = isGyro
+		st.gyroIsHunter = (marble:GetAttribute("IsHunter") == true)
+		st.crescentWave = isCrescent
+		st.crescentWaveUsed = false
+		st.crescentDir = (flatDir.Magnitude > 0.05) and flatDir.Unit or Vector3.new(0, 0, -1)
 		st.curveTimer = isTidal and 0.95 or 0
 		st.curveSign = (type(skillOpts) == "table" and tonumber(skillOpts.curveSign)) or 1
+		st.curveMult = pMult
 	end
 	marble.AssemblyLinearVelocity = vel
+
+	local remFolder = ReplicatedStorage:FindFirstChild("Remotes")
+	local vfxRem = remFolder and remFolder:FindFirstChild("MarbleVFX")
+	if vfxRem and vfxRem:IsA("RemoteEvent") then
+		local pc = marble:GetAttribute("PrimaryColor")
+		local sc = marble:GetAttribute("SecondaryColor")
+		local cA = (typeof(pc) == "Color3") and pc or marble.Color
+		local cB = (typeof(sc) == "Color3") and sc or Color3.fromRGB(255, 240, 190)
+		local dirU = (vel.Magnitude > 0.01) and vel.Unit or Vector3.new(0, 0, -1)
+		vfxRem:FireAllClients("FlickLaunch", marble.Position, {
+			dir = { dirU.X, dirU.Y, dirU.Z },
+			speed = vel.Magnitude,
+			primary = { cA.R, cA.G, cA.B },
+			secondary = { cB.R, cB.G, cB.B },
+			isHunter = marble:GetAttribute("IsHunter") == true,
+		})
+	end
 end
 
 function MarblePhysicsService.OnMarbleScored(callback: (BasePart) -> ())
@@ -574,15 +768,14 @@ function MarblePhysicsService.Init()
 
 		for marble in MarblePhysicsService._marbleStates do
 			if not marble.Parent or marble.Anchored then continue end
+			local vel = marble.AssemblyLinearVelocity
+			if vel.Y <= 0.005 or vel.Y >= 2.2 then continue end
 			local pos = marble.Position
 			local dist = (Vector2.new(pos.X, pos.Z) - holeXZ).Magnitude
 			if dist > 2.2 then
 				local grounded, _, isFlat = getGroundInfo(pos)
 				if grounded and isFlat then
-					local vel = marble.AssemblyLinearVelocity
-					if vel.Y > 0.005 and vel.Y < 2.2 then
-						marble.AssemblyLinearVelocity = Vector3.new(vel.X, 0, vel.Z)
-					end
+					marble.AssemblyLinearVelocity = Vector3.new(vel.X, 0, vel.Z)
 				end
 			end
 		end
@@ -620,6 +813,64 @@ function MarblePhysicsService.Init()
 			local vel = marble.AssemblyLinearVelocity
 			local distToHole = (Vector2.new(pos.X, pos.Z) - holeXZ).Magnitude
 
+			if st.frozenTimer and st.frozenTimer > 0 then
+				st.frozenTimer = math.max(0, st.frozenTimer - dt)
+				marble.AssemblyLinearVelocity = Vector3.zero
+				marble.AssemblyAngularVelocity = Vector3.zero
+				continue
+			end
+
+			-- RubberRicochet: wall bounce speed boost (+20% up to 3 bounces)
+			if (st.ricochetBounces or 0) > 0 then
+				local nowT = os.clock()
+				if (math.abs(pos.X) > 28.6 or math.abs(pos.Z) > 28.6) and (nowT - (st.ricochetLastBounceAt or 0)) > 0.22 then
+					st.ricochetLastBounceAt = nowT
+					st.ricochetBounces -= 1
+					local nx = (math.abs(pos.X) > 28.6) and (-math.sign(pos.X)) or 0
+					local nz = (math.abs(pos.Z) > 28.6) and (-math.sign(pos.Z)) or 0
+					local vx = (nx ~= 0 and math.sign(vel.X) ~= nx) and -vel.X or vel.X
+					local vz = (nz ~= 0 and math.sign(vel.Z) ~= nz) and -vel.Z or vel.Z
+					local boosted = Vector3.new(vx * 1.20, vel.Y, vz * 1.20)
+					if boosted.Magnitude > 118 then
+						boosted = boosted.Unit * 118
+					end
+					vel = boosted
+					marble.AssemblyLinearVelocity = vel
+					local remF = ReplicatedStorage:FindFirstChild("Remotes")
+					local vfxR = remF and remF:FindFirstChild("MarbleVFX")
+					if vfxR and vfxR:IsA("RemoteEvent") then
+						vfxR:FireAllClients("Skill", pos, { skillId = "RubberRicochet", action = "Bounce" })
+					end
+				end
+			end
+
+			-- AeroGyro: soft homing pull within 6.5 studs toward hole or nearest enemy
+			if st.gyroHoming then
+				local targetXZ: Vector2? = nil
+				local bestD = 6.5
+				if st.gyroIsHunter then
+					for otherM in MarblePhysicsService._marbleStates do
+						if otherM ~= marble and otherM.Parent then
+							local d = (Vector2.new(otherM.Position.X, otherM.Position.Z) - Vector2.new(pos.X, pos.Z)).Magnitude
+							if d > 0.9 and d < bestD then
+								bestD = d
+								targetXZ = Vector2.new(otherM.Position.X, otherM.Position.Z)
+							end
+						end
+					end
+				elseif distToHole > 0.7 and distToHole < 6.5 then
+					targetXZ = holeXZ
+				end
+				if targetXZ then
+					local toT = targetXZ - Vector2.new(pos.X, pos.Z)
+					if toT.Magnitude > 0.2 then
+						local pull = toT.Unit * (24 * dt)
+						vel = Vector3.new(vel.X + pull.X, vel.Y, vel.Z + pull.Y)
+						marble.AssemblyLinearVelocity = vel
+					end
+				end
+			end
+
 			if st.zeroGravTimer and st.zeroGravTimer > 0 then
 				st.zeroGravTimer = math.max(0, st.zeroGravTimer - dt)
 				vel = Vector3.new(vel.X, vel.Y + Workspace.Gravity * dt * 0.94, vel.Z)
@@ -631,19 +882,21 @@ function MarblePhysicsService.Init()
 				local planar = Vector2.new(vel.X, vel.Z).Magnitude
 				if planar > 2.0 then
 					local curYaw = math.atan2(vel.X, vel.Z)
-					local nextYaw = curYaw + (st.curveSign or 1) * 1.55 * dt
+					local nextYaw = curYaw + (st.curveSign or 1) * 1.55 * (st.curveMult or 1.0) * dt
 					vel = Vector3.new(math.sin(nextYaw) * planar, vel.Y, math.cos(nextYaw) * planar)
 					marble.AssemblyLinearVelocity = vel
 				end
 			end
 
-			local grounded, _, isFlat = getGroundInfo(pos)
-			if distToHole > 2.2 and grounded and isFlat and vel.Y > 0.005 and vel.Y < 2.2 then
-				vel = Vector3.new(vel.X, 0, vel.Z)
-				marble.AssemblyLinearVelocity = vel
+			if distToHole > 2.2 and vel.Y > 0.005 and vel.Y < 2.2 then
+				local grounded, _, isFlat = getGroundInfo(pos)
+				if grounded and isFlat then
+					vel = Vector3.new(vel.X, 0, vel.Z)
+					marble.AssemblyLinearVelocity = vel
+				end
 			end
 
-			local speedCap = st.crimsonBoost and 140 or 120
+			local speedCap = (st.crimsonBoost or st.thunderBoost) and 140 or 120
 			if vel.Magnitude > speedCap then
 				vel = vel.Unit * speedCap
 				marble.AssemblyLinearVelocity = vel

@@ -20,48 +20,65 @@
 5. **Studio ↔ Rojo Sync:** ไฟล์ใน `src/` mirror ตรงกับ Roblox Studio 1:1 — **ห้าม** เขียนทับทั้งไฟล์จากเวอร์ชันเก่าโดยไม่เช็ก Studio ก่อน เพราะ Place บน Cloud เก็บ `ServerStorage/Maps`, `ServerStorage/MapPrefabs`, และ `ServerStorage/MapPrefabs/SkillModels` ที่ไม่ได้อยู่ใน Git
 6. **Clean Engineering:** แก้ให้น้อยและตรงจุดที่สุด (YAGNI), ใช้ของเดิม/API มาตรฐาน, อย่าลดการตรวจสอบฝั่งเซิร์ฟเวอร์, และตั้ง `ChangeHistoryService:SetWaypoint` ทุกครั้งหลังแก้ใน Studio `Edit` mode
 
-## 3. โครงสร้างไฟล์ (17 Luau Scripts)
+## 3. โครงสร้างไฟล์ (26 Luau Scripts)
 แมปตาม `default.project.json`:
 - `ReplicatedStorage/Shared` (`src/shared/`):
-  - `ArenaConfig.luau` — ค่าคงที่ฟิสิกส์/กริด/กติกา, `MarbleStyles`, `MarbleSkills`, `SFXAssets`, `InnerHoleSlots`, `ComputeEffectivePitchRad()`
+  - `ArenaConfig.luau` — ค่าคงที่ฟิสิกส์/กริด/กติกา, `PangyaBar`, `MarbleStyles` (14 ลาย), `MarbleSkills`, `SFXAssets`, `InnerHoleSlots`, `ComputeEffectivePitchRad()`
+  - `GachaConfig.luau` — Rarity (`Common 55%`, `Rare 30%`, `Epic 12%`, `Legendary 3%`), ราคา (`150/700`), Pity (`10/30`), รางวัลเหรียญ, อัปเกรด `Lv.1–3`, โค้ดแจกเหรียญ (`WELCOME`, `MARBLE100`, `THUNDER`, `WAVE2`)
   - `MapRegistry.luau` — รายชื่อแมพ (`ThaiTempleYard` + `TempleDog`, `PrimarySchoolyard` + `SchoolBall`, `ClassicTempleMVP` + `CornerPortals`) และ preset Lighting
-  - `SkillModels.luau` — ตัวสร้าง/ปรับรายละเอียด 3D Stud skill models (`detail` toggle)
+  - `SkillModels.luau` — ตัวสร้าง/ปรับรายละเอียด 3D Stud skill models ทั้ง Wave 1 & Wave 2 (`Create`, `SetPivot`, `SetTransparency`, `Destroy`)
   - `StudHeart.luau` — โมเดลหัวใจ Classic Stud แบบไร้กรอบ (Sculta)
+  - `StudExclamation.luau` — โมเดลเครื่องหมายตกใจ (`!`) Classic Stud บนหัวคนเป็นอี (Sculta)
   - `StudFlickHands.luau` — โมเดลมือดีดลูกแก้วไทย Classic Stud (Sculta)
 - `ServerScriptService/Server` (`src/server/`):
   - `ArenaBootstrap.server.luau` — สร้าง `ReplicatedStorage/Remotes`, ปิด `CharacterAutoLoads`, init services, เริ่ม `RoundManager.Start`
-  - `RoundManager.luau` — State machine ของรอบ, โหวตแมพ, Lag phase, Turn, Hunter/Hearts, สกิล, Parry/Feint, studio solo bots
-  - `MarblePhysicsService.luau` — ฟิสิกส์ลูกแก้วฝั่งเซิร์ฟเวอร์ (`NetworkOwner = nil`), Y-clamp กันสะดุดรอยต่อ, `IsMarbleInHole()`, จัดการแรงดีด/โค้ง/เบรก/ดูด
+  - `PlayerDataService.luau` — ข้อมูลผู้เล่นฝั่งเซิร์ฟเวอร์ (`Coins`, `OwnedMarbles`, `EquippedStyle`, `MarbleLevels`, `Pity`, `Wins`, `Kills`, `RedeemedCodes`) ผ่าน `DataStoreService` key `"User_<userId>"` (fallback `"u_<userId>"`) + retry 3 รอบ + `BindToClose`
+  - `GachaService.luau` — ตู้สุ่ม `x1/x5`, Pity, คืนเหรียญซ้ำ `50%`, ตรวจสิทธิ์ `Equip`, อัปเกรด `Lv.1–3`, Redeem Code + `SaveNow`
+  - `RoundManager.luau` — State machine ของรอบ, โหวตแมพ, Lag phase, Turn, Pangya accuracy deviation, Hunter/Hearts, สกิล 14 ตัว, Parry/Feint, รางวัลเหรียญ, studio solo bots
+  - `MarblePhysicsService.luau` — ฟิสิกส์ลูกแก้วฝั่งเซิร์ฟเวอร์ (`NetworkOwner = nil`), Y-clamp กันสะดุดรอยต่อ, `IsMarbleInHole()`, จัดการแรงดีด/โค้ง/เบรก/ดูด และฟิสิกส์สกิล Wave 2 (`ThunderChain`, `ShadowClone`, `SolarNova`, `ChronoFreeze`, `CrescentWave`, `RubberRicochet`, `AeroGyro`)
   - `ArenaGridManager.luau` — สลับ `Tile_Hole` ใน Inner 3×3 (`X, Z ∈ {-12, 0, 12}`), ย้าย Tile ที่พักไว้ `ServerStorage.ActiveMapParkedTiles`
   - `MapManager.luau` — โหลด/สลับแมพเป็น `Workspace.ActiveMap` (fallback `Map_ThaiMarble_MVP`) และปรับ Lighting
   - `PortalService.luau` — ประตูมิติ 4 มุมบนแมพ `ClassicTempleMVP`
-  - `LobbyTowerService.luau` — ศาลาไม้ Classic Stud 2 ชั้น (`Workspace/Lobby_ViewingTower`, `Z=44..84`, พื้นชั้น 1 `Y=18`, ชั้น 2 `Y=28.5`) สร้างจากโค้ด, 6 จุดเกิด Avatar, แท่นเลือกลูกแก้ว 5 แท่น (`ProximityPrompt` [E]), ป้ายสถานะสด/กติกา, `SpawnInLobby`/`DespawnFromLobby` (Avatar ↔ ลูกแก้ว)
+  - `LobbyTowerService.luau` — ศาลาไม้ Classic Stud 2 ชั้น (`Workspace/Lobby_ViewingTower`) สร้างจากโค้ด, จุดเกิด Avatar, แท่นโชว์ลูกแก้ว + ป้าย Rarity, ตู้สุ่มลูกแก้ว `GachaMachine`, ป้ายสถานะสด/กติกา
+  - `CelestialPalaceBuilder.luau` — ตัวสร้างโครงสร้างศาลา/ฉากสถาปัตยกรรม Classic Stud สำหรับ Lobby
   - `SchoolBallService.luau` — ลูกบอลพลาสติกกลิ้งผ่านสนามบนแมพ `PrimarySchoolyard`
   - `TempleDogService.luau` — หมาวัดนอนขวางสนามบนแมพ `ThaiTempleYard` (`TempleDogCooldown = 60`)
 - `StarterPlayer/StarterPlayerScripts` (`src/client/`):
-  - `MarbleClient.client.luau` — กล้อง, HUD, หลอดแรงแนวตั้ง, เส้นเล็งประ/โค้ง, ปุ่มสกิล (`ViewportFrame`), `MarbleStyleBar`, input มือถือ/คีย์บอร์ด
-  - `MarbleVFXController.luau` — VFX สกิลทั้ง 5 + `PlayPortal`, `PlayParryReady`, `PlayParryResult`, `PlayFeint` + cleanup
+  - `MarbleClient.client.luau` — กล้อง, state machine ดีด 2 จังหวะ Pangya (`Idle → Charging → Accuracy`), เส้นเล็งประ/โค้ง, ปุ่มสกิล (`ViewportFrame`), input มือถือ/คีย์บอร์ด
+  - `MatchHUDController.luau` — HUD ระหว่างแมตช์ (Style A): `TopTurnBar`, `LeftPlayerRoster`, `CurvedPowerArc`, `PangyaBarHolder` (`388×78`), `FlickGradePopup`, `HunterBanner`
+  - `PracticeTableClient.client.luau` — โต๊ะซ้อมดีดลูกแก้วบนศาลา Lobby (ฝั่ง Client)
+  - `UIKit.luau` — Style A Classic Stud Toy design system (`MakeToyButton`, `StyleToyPanel`, `AddStudPattern`, `AddGloss`, `PopIn`, และ Native vector icons ไร้ emoji)
+  - `GachaUIController.luau` — ป้ายเหรียญ, ปุ่มสุ่ม/คลัง, รูเล็ตสุ่มลูกแก้ว, หน้าต่างคลัง+อัปเกรด+แลกโค้ด, toast (Style A)
+  - `MarbleVFXController.luau` — VFX สกิล Wave 1 & Wave 2 + `PlayPortal`, `PlayParryReady`, `PlayParryResult`, `PlayFeint` + cleanup
   - `FightIntroController.luau` — Cutscene เรียงแถวก่อนเริ่มรอบ
-- `assets/` — ต้นแบบ 3D จาก Sculta (`.sculta`, `.glb`, `.obj`, preview `.png`, `.svg`) รวมถึง `assets/skills/`
+- `assets/` — ต้นแบบ 3D จาก Sculta (`.sculta`, `.glb`, `.obj`, preview `.png`, `.svg`) รวมถึง `assets/skills/` (Wave 1 + Wave 2)
 
 ## 4. RemoteEvents (`ReplicatedStorage/Remotes`)
 สร้างใน `ArenaBootstrap.server.luau`:
-`RequestFlick`, `UpdateAimPose`, `GameStateUpdate`, `MarbleSFX`, `MarbleVFX`, `VoteMap`, `RequestStudioSolo`, `RequestParry`, `RequestFeint`, `ActivateSkill`
+`RequestFlick`, `UpdateAimPose`, `GameStateUpdate`, `MarbleSFX`, `MarbleVFX`, `VoteMap`, `RequestStudioSolo`, `RequestParry`, `RequestFeint`, `ActivateSkill`, `GachaAction`
 
-## 5. สกิล 5 ลายลูกแก้ว (ผูก 1:1, `SkillCooldownTurns = 2`)
-| ลายลูกแก้ว (`MarbleStyles`) | Skill ID | ชื่อไทย | Trigger | ผลหลัก |
-| :--- | :--- | :--- | :--- | :--- |
-| `CatsEye_Ruby` | `CrimsonDrive` | คริมสันไดรฟ์ | `PreFlick` | พุ่งตรงไม่ย้อย เร็ว+ชนแรง |
-| `CatsEye_Ocean` | `TidalCurve` | คลื่นปั่นโค้ง | `PreFlick` | ปั่นโค้งอ้อมสิ่งกีดขวาง (`Q` สลับซ้าย/ขวา) |
-| `Milky_Clambroth` | `GoldenAegis` | เกราะทองคำ | `Instant` | กันดาเมจจากอี 1 ครั้ง + สะท้อนกลับ |
-| `Emerald_Swirl` | `JadeBrake` | หยกเบรกสั่งตาย | `MidFlight` | กดซ้ำกลางทาง หยุดลูกสนิททันที |
-| `Indian_Lutz` | `VoidVortex` | หลุมดำดูด | `MidFlight` | ดูดลูกศัตรูในรัศมี `11.5 Stud` |
-| `Sunset_Tangerine` | `CrimsonDrive` (fallback) | คริมสันไดรฟ์ | `PreFlick` | ใช้สกิลเดียวกับ Ruby |
+## 5. สกิล 14 ลายลูกแก้ว (Wave 1 + Wave 2, DMCA-Safe)
+| # | ลายลูกแก้ว (`MarbleStyles`) | สกิล | ชื่อไทย | Rarity |
+| :-: | :--- | :--- | :--- | :--- |
+| 1 | `CatsEye_Ruby` | `Crimson Drive` | คริมสันไดรฟ์ (พุ่งตรงแรง) | Common |
+| 2 | `CatsEye_Ocean` | `Tidal Curve` | คลื่นปั่นโค้ง (`Q` สลับซ้าย/ขวา) | Rare |
+| 3 | `Milky_Clambroth` | `Golden Aegis` | เกราะทองคำ (กันดาเมจ 1 ครั้ง) | Epic |
+| 4 | `Emerald_Swirl` | `Jade Brake` | หยกเบรกสั่งตาย (หยุดกลางทาง) | Rare |
+| 5 | `Indian_Lutz` | `Void Vortex` | หลุมดำดูด (ดูดศัตรู `11.5 Stud`) | Legendary |
+| 6 | `Sunset_Tangerine` | `Crimson Drive` | คริมสันไดรฟ์ | Common |
+| 7 | `Storm_Cobalt` | `Thunder Flash` | อัสนีวาบเดียว (พุ่งสายฟ้า + ชิ่ง) | Epic |
+| 8 | `Amethyst_Split` | `Clap Swap` | สลับร่างฟ้าผ่า (สลับตำแหน่ง) | Epic |
+| 9 | `Solar_Nova` | `Solar Nova` | ระเบิดสุริยะ (คลื่นระเบิดรอบตัว) | Legendary |
+| 10 | `Amber_Fox` | `Shadow Split` | แยกร่างเงา (ปล่อยร่างเงา) | Rare |
+| 11 | `Gum_Coral` | `Rubber Ricochet` | เด้งยางยืด (ชิ่งขอบ/สิ่งกีดขวาง) | Rare |
+| 12 | `Clear_Quartz` | `Aero Gyro` | ลูกปั่นมุดหลุม (ดึงเข้าหลุม) | Rare |
+| 13 | `Solar_Clockwork` | `Chrono Freeze` | หยุดเวลาชั่วพริบตา (แช่แข็งเป้าหมาย) | Legendary |
+| 14 | `Eclipse_Obsidian` | `Crescent Wave` | คลื่นดาบจันทรา (คลื่นผ่าศัตรู) | Legendary |
 
 ## 6. Keybinds (PC / Gamepad)
 - `A`/`D` (`Left`/`Right`): หมุนทิศเล็ง
 - `W`/`S` (`Up`/`Down`): ปรับองศาเงย/ก้มหัวลูกแก้ว (`MinPitchDeg = -10` ถึง `MaxPitchDeg = 24`)
-- `Space` (`ButtonA`/`ButtonR2`): ชาร์จ/ปล่อยแรงดีด
+- `Space` (`ButtonA`/`ButtonR2`): ดีด 2 จังหวะแบบ Pangya — กดค้างชาร์จแรง → ปล่อยเพื่อล็อกแรง → กดซ้ำหยุดเข็มบนหลอดความแม่น (`PERFECT!` `+6%` ความเร็ว / `GOOD` / `SLIP!`)
 - `E` (`ButtonX`): เทิร์นตัวเอง = ใช้สกิล (`triggerSkill`), เทิร์นนอกรอบ = `Parry` (`40%`, CD `30s`, window `3.5s`)
 - `R`: ใช้สกิล (`triggerSkill`)
 - `Q` (`ButtonY`): สลับโค้งซ้าย/ขวา (`TidalCurve`)
@@ -69,6 +86,8 @@
 - `V`: สลับมุมกล้อง มุมสูง / มุมเล็ง
 
 ## 7. Gotchas & ข้อควรระวังสำคัญ
+- **Top HUD Inset:** `ThaiMarbleHUD` ต้องตั้ง `IgnoreGuiInset = true` ก่อน `ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets` ห้ามกลับเป็น `IgnoreGuiInset = false` (จะโดนบังคับกลับ `CoreUISafeInsets` ดัน UI ลง `58px` และทำให้ `WorldToViewportPoint` เยื้อง)
+- **โค้ดเทสต์ชั่วคราว:** `PlayerDataService.luau` มีบล็อก `if RunService:IsStudio() then` ปลดล็อก 14 ลูก + เหรียญขั้นต่ำ `5000` ต้องเอาออกก่อน Publish จริง
 - **ActiveMap vs Legacy:** ใช้ `MapManager.GetActiveMap()` เสมอ (`Workspace.ActiveMap` fallback `Map_ThaiMarble_MVP`) อย่าระบุ path ตายตัว
 - **Hole Re-Entry Bug (แก้แล้ว อย่าทำพัง):** ห้าม latch `st.scored = true` ถาวรเมื่อ callback คืน `false` — `AreAllMarblesStopped()` ต้องรอ `st.holeTimer > 0 and not st.scored` และ `SetMarbleHover(..., true)` / `pos.Y >= -0.55` ต้องรีเซ็ต `st.scored`/`holeTimer`/`ScoredInHole`
 - **Playtest Cache ใน Studio:** หลังแก้สคริปต์ใน `Edit` mode ให้หยุดและเริ่ม Playtest ใหม่ทุกครั้งเพื่อให้รันโค้ดล่าสุด

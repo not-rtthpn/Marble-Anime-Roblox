@@ -27,7 +27,13 @@ local function makeStudPart(parent: Instance, name: string, size: Vector3, color
 	p.Size = size
 	p.Color = color
 	p.Material = Enum.Material.Plastic
-	p.TopSurface = studsOnTop and Enum.SurfaceType.Studs or Enum.SurfaceType.Smooth
+	p.TopSurface = Enum.SurfaceType.Studs
+	if studsOnTop then
+		p.FrontSurface = Enum.SurfaceType.Studs
+		p.BackSurface = Enum.SurfaceType.Studs
+		p.LeftSurface = Enum.SurfaceType.Studs
+		p.RightSurface = Enum.SurfaceType.Studs
+	end
 	p.BottomSurface = Enum.SurfaceType.Inlet
 	p.Anchored = true
 	p.CanCollide = false

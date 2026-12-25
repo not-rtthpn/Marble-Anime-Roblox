@@ -1,0 +1,77 @@
+# StudSkill_TwinRune V2 (Amethyst_Split - ClapSwap / Iconic Twin Clapping Stud Hands + Cursed Flash Burst)
+sr = 0.050
+sh = 0.042
+
+def stud_z(x, y, ztop) = cyl(sr, sh, segs=16, at=(x, y, ztop + sh / 2 - 0.008))
+def stud_x(s, xface, y, z) = cyl(sr, sh, segs=16, axis=x, at=(xface + s * (sh / 2 - 0.008), y, z))
+def stud_y(s, x, yface, z) = cyl(sr, sh, segs=16, axis=y, at=(x, yface + s * (sh / 2 - 0.008), z))
+
+# 1. Rear Cursed Energy Yoke + Dark Wrist Cuffs (clears center R=0.50 marble)
+cursed_yoke = (
+  box(1.32, 0.14, 0.14, at=(0, -0.68, -0.25))
+  | add(box(0.14, 0.56, 0.14, at=(-0.59, -0.35, -0.25)))
+  | add(box(0.14, 0.56, 0.14, at=( 0.59, -0.35, -0.25)))
+  | add([
+      stud_z(-0.36, -0.68, -0.18),
+      stud_z( 0.00, -0.68, -0.18),
+      stud_z( 0.36, -0.68, -0.18)
+    ])
+  | mat("cursed_violet_dark", color=(0.24, 0.10, 0.38), emissive=(0.18, 0.04, 0.34), emissive_strength=0.9, roughness=0.30)
+)
+
+def make_cuff(s) = (
+  box(0.24, 0.36, 0.22, at=(s * 0.78, -0.06, -0.25))
+  | add([
+      stud_x(s, s * 0.90, -0.14, -0.25),
+      stud_x(s, s * 0.90,  0.02, -0.25)
+    ])
+  | mat("cursed_navy", color=(0.10, 0.11, 0.17), roughness=0.34, metallic=0.16)
+)
+cuff_l = make_cuff(-1)
+cuff_r = make_cuff(1)
+
+# 2. Iconic Twin Clapping Classic-Stud Hands (Palm + Raised Thumb + 4 Distinct Fingers)
+def make_clap_hand(s) = (
+  box(0.16, 0.42, 0.44, at=(s * 0.78, 0.08, 0.08))
+  | add(box(0.14, 0.14, 0.28, at=(s * 0.78, -0.04, 0.42)))
+  | add(box(0.13, 0.34, 0.085, at=(s * 0.76, 0.44,  0.25)))
+  | add(box(0.13, 0.40, 0.085, at=(s * 0.75, 0.47,  0.135)))
+  | add(box(0.13, 0.35, 0.085, at=(s * 0.76, 0.445, 0.02)))
+  | add(box(0.13, 0.28, 0.085, at=(s * 0.77, 0.41, -0.095)))
+  | add([
+      stud_z(s * 0.78, -0.04, 0.56),
+      stud_z(s * 0.76,  0.50, 0.2925),
+      stud_x(s, s * 0.86, 0.18, 0.20),
+      stud_x(s, s * 0.86, 0.18, 0.02),
+      stud_x(s, s * 0.86, 0.00, 0.11)
+    ])
+  | mat("stud_hand_ivory", color=(0.96, 0.82, 0.66), roughness=0.30, metallic=0.04)
+)
+clap_hand_l = make_clap_hand(-1)
+clap_hand_r = make_clap_hand(1)
+
+# 3. Exploding Purple Cursed Clap Starburst bridging the Clapping Fingertips
+_diag_a = box(0.66, 0.10, 0.12) | rot(0, 45, 0) | move(0, 0.72, 0.135)
+_diag_b = box(0.66, 0.10, 0.12) | rot(0, -45, 0) | move(0, 0.72, 0.135)
+
+clap_star_purple = (
+  box(1.37, 0.08, 0.07, at=(0, 0.62, 0.135))
+  | add(box(0.14, 0.16, 0.82, at=(0, 0.72, 0.135)))
+  | add(box(0.92, 0.14, 0.14, at=(0, 0.72, 0.135)))
+  | add(_diag_a)
+  | add(_diag_b)
+  | add([
+      stud_z( 0.00, 0.72, 0.545),
+      stud_z(-0.34, 0.72, 0.205),
+      stud_z( 0.34, 0.72, 0.205)
+    ])
+  | mat("boogie_amethyst", color=(0.74, 0.26, 1.0), emissive=(0.62, 0.14, 1.0), emissive_strength=2.2, roughness=0.16)
+)
+
+# 4. Matte-Black Cursed Flash Core at Impact Center (y = 0.80..0.88)
+black_flash_core = (
+  box(0.12, 0.08, 0.44, at=(0, 0.84, 0.135))
+  | add(box(0.44, 0.08, 0.12, at=(0, 0.84, 0.135)))
+  | add(stud_y(1, 0, 0.88, 0.135))
+  | mat("black_flash", color=(0.08, 0.07, 0.11), roughness=0.28, metallic=0.25)
+)

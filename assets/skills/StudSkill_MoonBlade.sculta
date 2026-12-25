@@ -1,0 +1,100 @@
+# StudSkill_MoonBlade V2 (Eclipse_Obsidian - CrescentWave / Oversized Diagonal Cleaver Greatsword + Tall Vertical Crescent Slash)
+sr = 0.050
+sh = 0.042
+
+def stud_z(x, y, ztop) = cyl(sr, sh, segs=16, at=(x, y, ztop + sh / 2 - 0.008))
+def stud_x(s, xface, y, z) = cyl(sr, sh, segs=16, axis=x, at=(xface + s * (sh / 2 - 0.008), y, z))
+def stud_y(s, x, yface, z) = cyl(sr, sh, segs=16, axis=y, at=(x, yface + s * (sh / 2 - 0.008), z))
+
+# 1. Oversized Diagonal Guardless Cleaver Greatsword on Back (y = -0.86..-0.78, tilted 36 deg)
+cleaver_black_spine = (
+  (
+    box(0.20, 0.08, 1.24, at=(0.08, 0, -0.14))
+    | add([
+        stud_y(-1, 0.08, -0.04,  0.32),
+        stud_y(-1, 0.08, -0.04,  0.08),
+        stud_y(-1, 0.08, -0.04, -0.16),
+        stud_y(-1, 0.08, -0.04, -0.40),
+        stud_y(-1, 0.08, -0.04, -0.64)
+      ])
+  )
+  | rot(0, 36, 0)
+  | move(0, -0.82, 0.24)
+  | mat("zangetsu_obsidian", color=(0.08, 0.09, 0.12), roughness=0.32, metallic=0.22)
+)
+
+cleaver_silver_edge = (
+  (
+    box(0.18, 0.06, 0.44, at=(-0.11, 0,  0.26))
+    | add(box(0.26, 0.06, 0.44, at=(-0.15, 0, -0.14)))
+    | add(box(0.34, 0.06, 0.42, at=(-0.19, 0, -0.53)))
+    | add(box(0.20, 0.06, 0.22, at=(-0.12, 0, -0.81)))
+  )
+  | rot(0, 36, 0)
+  | move(0, -0.82, 0.24)
+  | mat("cleaver_steel_edge", color=(0.86, 0.90, 0.96), roughness=0.18, metallic=0.74)
+)
+
+cleaver_wrapped_hilt = (
+  (
+    box(0.11, 0.08, 0.46, at=(0.08, 0, 0.71))
+    | add(box(0.24, 0.07, 0.09, at=(0.18, 0, 0.95)))
+    | add(box(0.22, 0.07, 0.09, at=(0.34, 0, 1.01)))
+    | add(stud_y(-1, 0.08, -0.04, 0.72))
+  )
+  | rot(0, 36, 0)
+  | move(0, -0.82, 0.24)
+  | mat("hilt_cloth_white", color=(0.94, 0.95, 0.98), roughness=0.38, metallic=0.04)
+)
+
+# 2. Dark Spiritual-Pressure Side Trails linking Back Greatsword to Front Vertical Slash
+reiatsu_harness = (
+  box(0.20, 0.10, 0.16, at=(0.06, -0.73, 0.24))
+  | add(box(1.36, 0.10, 0.12, at=(0.00, -0.66, 0.20)))
+  | add(box(0.12, 0.12, 0.54, at=(-0.64, -0.66, -0.03)))
+  | add(box(0.12, 0.12, 0.54, at=( 0.64, -0.66, -0.03)))
+  | add(box(0.12, 1.40, 0.12, at=(-0.64, -0.02, -0.24)))
+  | add(box(0.12, 1.40, 0.12, at=( 0.64, -0.02, -0.24)))
+  | add(box(0.62, 0.12, 0.12, at=(-0.39,  0.64, -0.24)))
+  | add(box(0.62, 0.12, 0.12, at=( 0.39,  0.64, -0.24)))
+  | add([
+      stud_z(-0.64,  0.20, -0.18),
+      stud_z( 0.64,  0.20, -0.18),
+      stud_z(-0.36, -0.66,  0.26),
+      stud_z( 0.36, -0.66,  0.26)
+    ])
+  | mat("reiatsu_dark", color=(0.12, 0.10, 0.16), roughness=0.34, metallic=0.18)
+)
+
+# 3. Towering Vertical Obsidian Crescent Slash Core in Front (z = -0.44..+1.20)
+vertical_slash_obsidian = (
+  box(0.16, 0.24, 0.26, at=(0, 0.60, -0.31))
+  | add(box(0.18, 0.26, 0.40, at=(0, 0.75,  0.02)))
+  | add(box(0.18, 0.26, 0.48, at=(0, 0.77,  0.46)))
+  | add(box(0.16, 0.26, 0.36, at=(0, 0.62,  0.86)))
+  | add(box(0.12, 0.24, 0.24, at=(0, 0.44,  1.08)))
+  | add([
+      stud_z(0, 0.62, 1.04),
+      stud_z(0, 0.44, 1.20),
+      stud_x( 1,  0.09, 0.77, 0.50),
+      stud_x(-1, -0.09, 0.77, 0.50),
+      stud_x( 1,  0.09, 0.75, 0.06),
+      stud_x(-1, -0.09, 0.75, 0.06)
+    ])
+  | mat("zangetsu_obsidian", color=(0.07, 0.08, 0.11), roughness=0.28, metallic=0.25)
+)
+
+# 4. Blazing Electric Cyan Vertical Crescent Wave Edge (staircase-matched to +Y front of Obsidian Slash)
+vertical_slash_cyan = (
+  box(0.10, 0.18, 0.24, at=(0, 0.81, -0.32))
+  | add(box(0.12, 0.18, 0.40, at=(0, 0.97,  0.00)))
+  | add(box(0.12, 0.22, 0.54, at=(0, 1.01,  0.45)))
+  | add(box(0.10, 0.18, 0.36, at=(0, 0.84,  0.88)))
+  | add([
+      stud_z(0, 0.84, 1.06),
+      stud_y(1, 0, 1.12,  0.54),
+      stud_y(1, 0, 1.12,  0.32),
+      stud_y(1, 0, 1.06, -0.02)
+    ])
+  | mat("getsuga_cyan_neon", color=(0.16, 0.82, 1.0), emissive=(0.08, 0.68, 1.0), emissive_strength=2.3, roughness=0.14)
+)

@@ -4,6 +4,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local ArenaConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ArenaConfig"))
+local GachaConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GachaConfig"))
 local MapRegistry = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MapRegistry"))
 local ArenaGridManager = require(script.Parent:WaitForChild("ArenaGridManager"))
 local MapManager = require(script.Parent:WaitForChild("MapManager"))
@@ -12,6 +13,8 @@ local TempleDogService = require(script.Parent:WaitForChild("TempleDogService"))
 local PortalService = require(script.Parent:WaitForChild("PortalService"))
 local SchoolBallService = require(script.Parent:WaitForChild("SchoolBallService"))
 local LobbyTowerService = require(script.Parent:WaitForChild("LobbyTowerService"))
+local PlayerDataService = require(script.Parent:WaitForChild("PlayerDataService"))
+local GachaService = require(script.Parent:WaitForChild("GachaService"))
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local RequestFlick = Remotes:WaitForChild("RequestFlick")
@@ -53,11 +56,13 @@ RoundManager._rng = Random.new()
 RoundManager._mapVotes = {} -- [userIdStr] = mapId
 RoundManager._studioSoloEnabled = false
 RoundManager._parryActiveUntil = {} -- [key] = os.clock() end
-RoundManager._parryCooldownUntil = {} -- [key] = os.clock() end
+RoundManager._parryCooldownTurns = {} -- [key] = integer turns remaining (2 ตาครั้ง)
 RoundManager._parrySeq = {} -- [key] = int token
 RoundManager._feintCooldownUntil = {} -- [key] = os.clock() end
 RoundManager._preferredStyleByKey = {} -- [key] = styleIdx (1..5)
 RoundManager._usedSkillThisTurn = false
+RoundManager._pendingQueueMatch = nil -- { station = any, players = { Player }, teamMap = { [string]: number }? }
+RoundManager._activeTeamMode = false
 
 local function getSkillConfigForStyle(style: any)
 	local sName = (type(style) == "table" and style.name) or "CatsEye_Ruby"
@@ -114,13 +119,31 @@ local function getAliveParticipants()
 	return alive
 end
 
+local function peekNextParticipant()
+	local count = #RoundManager._participants
+	if count <= 1 then return nil end
+	local startIdx = math.max(1, RoundManager._turnIndex)
+	for step = 1, count - 1 do
+		local idx = ((startIdx + step - 1) % count) + 1
+		local cand = RoundManager._participants[idx]
+		if cand and not cand.eliminated and not cand.left then
+			return cand
+		end
+	end
+	return nil
+end
+
 local function buildStateSnapshot()
+	local nowClock = os.clock()
 	local board = {}
 	for idx, p in RoundManager._participants do
+		local pCdTurns = RoundManager._parryCooldownTurns[p.key] or 0
+		local pActLeft = math.max(0, (RoundManager._parryActiveUntil[p.key] or 0) - nowClock)
 		table.insert(board, {
 			key = p.key,
 			userId = p.userId,
 			name = p.name,
+			teamId = p.teamId or 0,
 			score = p.score,
 			wins = RoundManager._winsByKey[p.key] or 0,
 			hearts = p.hearts or (ArenaConfig.MaxHearts or 3),
@@ -130,12 +153,17 @@ local function buildStateSnapshot()
 			isBot = p.isBot,
 			turnOrder = idx,
 			color = { p.color.R, p.color.G, p.color.B },
+			secondaryColor = p.style and p.style.secondary and { p.style.secondary.R, p.style.secondary.G, p.style.secondary.B } or { 1, 1, 1 },
 			styleName = (p.style and p.style.name) or "CatsEye_Ruby",
+			styleIdx = p.styleIdx or 1,
+			marbleLevel = p.marbleLevel or 1,
 			skillId = p.skillId or "CrimsonDrive",
 			skillCooldown = p.skillCooldown or 0,
 			armedSkill = p.armedSkill or "",
 			curveSign = p.curveSign or 1,
 			shieldActive = (p.shieldActive == true),
+			parryCooldownTurns = pCdTurns,
+			parryActive = pActLeft > 0,
 		})
 	end
 
@@ -161,14 +189,13 @@ local function buildStateSnapshot()
 		end
 	end
 
-	local nowClock = os.clock()
-	local parryCdLeft = {}
+	local parryCdTurnsMap = {}
 	local parryActLeft = {}
 	local feintCdLeft = {}
 	for _, p in RoundManager._participants do
 		local k = p.key
-		local cd = (RoundManager._parryCooldownUntil[k] or 0) - nowClock
-		if cd > 0 then parryCdLeft[k] = cd end
+		local cdTurns = RoundManager._parryCooldownTurns[k] or 0
+		if cdTurns > 0 then parryCdTurnsMap[k] = cdTurns end
 		local act = (RoundManager._parryActiveUntil[k] or 0) - nowClock
 		if act > 0 then parryActLeft[k] = act end
 		local fcd = (RoundManager._feintCooldownUntil[k] or 0) - nowClock
@@ -178,7 +205,9 @@ local function buildStateSnapshot()
 	local winsByPlayer = {}
 	for _, plr in Players:GetPlayers() do
 		local k = tostring(plr.UserId)
-		local w = RoundManager._winsByKey[k] or 0
+		local prof = PlayerDataService._profiles[plr]
+		local savedW = (prof and prof.Wins) or 0
+		local w = math.max(RoundManager._winsByKey[k] or 0, savedW)
 		if w > 0 then
 			table.insert(winsByPlayer, { key = k, name = plr.DisplayName, wins = w })
 		end
@@ -186,6 +215,7 @@ local function buildStateSnapshot()
 
 	local mapInfo = MapManager.GetActiveMapInfo()
 	local active = RoundManager._activeParticipant
+	local nextP = peekNextParticipant()
 	return {
 		round = RoundManager._roundNumber,
 		phase = RoundManager._phase,
@@ -194,6 +224,9 @@ local function buildStateSnapshot()
 		turnKey = active and active.key or "",
 		turnName = active and active.name or "",
 		turnIsHunter = active and active.isHunter or false,
+		nextTurnKey = nextP and nextP.key or "",
+		nextTurnName = nextP and nextP.name or "",
+		nextTurnUserId = nextP and nextP.userId or 0,
 		winnerName = RoundManager._winnerName or "",
 		message = RoundManager._lastMessage,
 		mapId = mapInfo and mapInfo.id or MapRegistry.GetDefaultId(),
@@ -201,7 +234,8 @@ local function buildStateSnapshot()
 		mapOptions = MapRegistry.GetClientList(),
 		mapVoteCounts = voteCounts,
 		mapVotesByKey = votesByKey,
-		parryCooldownLeft = parryCdLeft,
+		parryCooldownTurns = parryCdTurnsMap,
+		parryCooldownLeft = parryCdTurnsMap,
 		parryActiveLeft = parryActLeft,
 		feintCooldownLeft = feintCdLeft,
 		preferredStyles = prefCopy,
@@ -251,10 +285,11 @@ end
 
 local function markPlayerReady(player: Player)
 	if not player or not player.Parent then return end
-	setReplicationFocus(player, nil)
 	RoundManager._readyPlayers[player] = true
 	if not isActiveRoundParticipant(player) then
 		LobbyTowerService.SpawnInLobby(player)
+	else
+		setReplicationFocus(player, nil)
 	end
 	if RoundManager._phase == "Lobby" then
 		broadcastState()
@@ -318,12 +353,26 @@ local function getReadyPlayerList(): { Player }
 	return list
 end
 
-local function setupParticipants()
+local function setupParticipants(queueMatch: any?)
 	RoundManager._participants = {}
 	RoundManager._participantsByKey = {}
 
-	local humans = getReadyPlayerList()
-	local maxPerMatch = ArenaConfig.MaxPlayersPerMatch or 6
+	local station = queueMatch and queueMatch.station or nil
+	local teamMap = queueMatch and queueMatch.teamMap or nil
+	RoundManager._activeTeamMode = (station ~= nil and station.teamMode == true)
+
+	local humans: { Player }
+	if queueMatch and type(queueMatch.players) == "table" and #queueMatch.players > 0 then
+		humans = {}
+		for _, plr in queueMatch.players do
+			if plr and plr.Parent then
+				table.insert(humans, plr)
+			end
+		end
+	else
+		humans = getReadyPlayerList()
+	end
+	local maxPerMatch = (station and station.maxPlayers) or (ArenaConfig.MaxPlayersPerMatch or 6)
 	local numHumans = #humans
 	local takeCount = math.min(numHumans, maxPerMatch)
 
@@ -335,22 +384,26 @@ local function setupParticipants()
 		chosenHumans[plr] = true
 		LobbyTowerService.DespawnFromLobby(plr)
 		local key = tostring(plr.UserId)
-		local prefIdx = RoundManager._preferredStyleByKey[key]
-		local styleIdx = (type(prefIdx) == "number" and prefIdx >= 1 and prefIdx <= #ArenaConfig.MarbleStyles)
-			and prefIdx
-			or (((i - 1) % 5) + 1)
+		local styleIdx = PlayerDataService.GetEquippedStyle(plr)
+		RoundManager._preferredStyleByKey[key] = styleIdx
 		usedBotStyles[styleIdx] = true
-		local style = ArenaConfig.MarbleStyles[styleIdx]
+		local style = ArenaConfig.MarbleStyles[styleIdx] or ArenaConfig.MarbleStyles[1]
 		local skillCfg = getSkillConfigForStyle(style)
+		local marbleLevel = PlayerDataService.GetMarbleLevel(plr, styleIdx)
+		local teamId = (RoundManager._activeTeamMode and teamMap and teamMap[key]) or (RoundManager._activeTeamMode and ((i % 2 == 1) and 1 or 2) or 0)
+		local dispName = (teamId > 0) and string.format("[ทีม %d] %s", teamId, plr.DisplayName) or plr.DisplayName
 		local p = {
 			key = key,
 			userId = plr.UserId,
 			player = plr,
-			name = plr.DisplayName,
+			name = dispName,
+			teamId = teamId,
 			isBot = false,
 			slotIdx = i,
+			styleIdx = styleIdx,
 			style = style,
 			color = style.primary,
+			marbleLevel = marbleLevel,
 			skillId = skillCfg and skillCfg.id or "CrimsonDrive",
 			skillCooldown = 0,
 			armedSkill = "",
@@ -365,9 +418,12 @@ local function setupParticipants()
 		}
 		table.insert(RoundManager._participants, p)
 		RoundManager._participantsByKey[key] = p
+		-- Grant participation coin bonus
+		PlayerDataService.AddCoins(plr, GachaConfig.Rewards.Join)
+		GachaService.PushProfile(plr, string.format("+%d เหรียญ • เข้าร่วมรอบ!", GachaConfig.Rewards.Join), Color3.fromRGB(255, 224, 96))
 	end
 
-	for _, plr in humans do
+	for _, plr in getReadyPlayerList() do
 		if not chosenHumans[plr] then
 			LobbyTowerService.SpawnInLobby(plr)
 		end
@@ -380,8 +436,16 @@ local function setupParticipants()
 	end
 
 	if #RoundManager._participants == 1 and RunService:IsStudio() and RoundManager._studioSoloEnabled then
+		local botCount = 2
+		if station and station.maxPlayers == 2 then
+			botCount = 1
+		elseif RoundManager._activeTeamMode then
+			botCount = 3
+		end
+		local humanTeam = RoundManager._participants[1].teamId or 1
+		local otherTeam = (humanTeam == 1) and 2 or 1
 		local botStyleCursor = 1
-		for b = 1, 2 do
+		for b = 1, botCount do
 			local slot = b + 1
 			local key = "BOT_" .. b
 			while usedBotStyles[botStyleCursor] and botStyleCursor < 5 do
@@ -391,11 +455,17 @@ local function setupParticipants()
 			local style = ArenaConfig.MarbleStyles[botStyleCursor]
 			botStyleCursor = (botStyleCursor % 5) + 1
 			local skillCfg = getSkillConfigForStyle(style)
+			local bTeam = 0
+			if RoundManager._activeTeamMode then
+				bTeam = (b == 1) and humanTeam or otherTeam
+			end
+			local bName = (bTeam > 0) and string.format("[ทีม %d] บอท %d", bTeam, b) or ("บอท " .. b)
 			local bot = {
 				key = key,
 				userId = -b,
 				player = nil,
-				name = "บอท " .. b,
+				name = bName,
+				teamId = bTeam,
 				isBot = true,
 				slotIdx = slot,
 				style = style,
@@ -521,6 +591,10 @@ local function handleMarbleScored(marble: BasePart): boolean
 		active.score += 1
 		RoundManager._extraTurn = true
 		RoundManager._lastMessage = active.name .. " ลงหลุม! เป็นอี (+1 แต้ม, ดีดต่อ)"
+		if active.player and not active.isBot then
+			PlayerDataService.AddCoins(active.player, GachaConfig.Rewards.HunterHole)
+			GachaService.PushProfile(active.player, string.format("+%d เหรียญ • ลงหลุมเป็นอี!", GachaConfig.Rewards.HunterHole), Color3.fromRGB(255, 210, 88))
+		end
 		broadcastState()
 	else
 		RoundManager._extraTurn = true
@@ -536,8 +610,65 @@ local function handleMarbleScored(marble: BasePart): boolean
 	return true
 end
 
+local function triggerSolarNovaBlast(active: any, origin: Vector3)
+	if not active then return end
+	local pMult = GachaConfig.GetPowerMultiplier(active.marbleLevel)
+	local radius = 12.0 * pMult
+	local blasted = 0
+	for _, cand in RoundManager._participants do
+		if cand ~= active and not cand.eliminated and not cand.left and cand.marble and cand.marble.Parent and not cand.marble.Anchored then
+			local isTeammate = RoundManager._activeTeamMode and (active.teamId or 0) > 0 and active.teamId == cand.teamId
+			if not isTeammate then
+				local delta = Vector3.new(cand.marble.Position.X - origin.X, 0, cand.marble.Position.Z - origin.Z)
+				local dist = delta.Magnitude
+				if dist > 0.1 and dist <= radius then
+					local dir = delta.Unit
+					local push = math.clamp((1 - dist / (radius * 1.15)) * 48 * pMult, 20, 52)
+					cand.marble.AssemblyLinearVelocity = Vector3.new(dir.X * push, 4.5, dir.Z * push)
+					blasted += 1
+				end
+			end
+		end
+	end
+	RoundManager._lastMessage = string.format("%s ระเบิดสุริยะ! (Solar Nova • ผลัก %d ลูก)", active.name, blasted)
+	MarbleSFX:FireAllClients("Shatter", origin)
+	MarbleVFX:FireAllClients("Skill", origin, { skillId = "SolarNova", action = "Blast" })
+end
+
+local function triggerCrescentWaveSlash(active: any, origin: Vector3, dirVec: Vector3)
+	if not active then return end
+	local pMult = GachaConfig.GetPowerMultiplier(active.marbleLevel)
+	local flat = Vector3.new(dirVec.X, 0, dirVec.Z)
+	local fwd = (flat.Magnitude > 0.05) and flat.Unit or Vector3.new(0, 0, -1)
+	local right = fwd:Cross(Vector3.new(0, 1, 0)).Unit
+	local hitCount = 0
+	for _, cand in RoundManager._participants do
+		if cand ~= active and not cand.eliminated and not cand.left and cand.marble and cand.marble.Parent and not cand.marble.Anchored then
+			local isTeammate = RoundManager._activeTeamMode and (active.teamId or 0) > 0 and active.teamId == cand.teamId
+			if not isTeammate then
+				local rel = Vector3.new(cand.marble.Position.X - origin.X, 0, cand.marble.Position.Z - origin.Z)
+				local along = rel:Dot(fwd)
+				local lateral = math.abs(rel:Dot(right))
+				if along >= -1.0 and along <= 12.5 and lateral <= 3.6 then
+					local push = 38 * pMult
+					cand.marble.AssemblyLinearVelocity = Vector3.new(fwd.X * push, 4.0, fwd.Z * push)
+					hitCount += 1
+				end
+			end
+		end
+	end
+	RoundManager._lastMessage = string.format("%s คลื่นดาบจันทรา! (โดน %d ลูก)", active.name, hitCount)
+	MarbleSFX:FireAllClients("Clink", origin, 60)
+	MarbleVFX:FireAllClients("Skill", origin, {
+		skillId = "CrescentWave",
+		action = "Slash",
+		dir = { fwd.X, 0, fwd.Z },
+	})
+end
+
 local function handleMarbleHit(m1: BasePart, m2: BasePart)
 	if RoundManager._phase ~= "WaitMarblesStop" then return end
+	if m1:GetAttribute("IsShadowClone") == true or m2:GetAttribute("IsShadowClone") == true then return end
 	local active = RoundManager._activeParticipant
 	if not active or active.eliminated or active.left then return end
 
@@ -560,11 +691,59 @@ local function handleMarbleHit(m1: BasePart, m2: BasePart)
 	if RoundManager._hitVictimsThisTurn[victimKey] then return end
 	RoundManager._hitVictimsThisTurn[victimKey] = true
 
+	-- 2v2 Team Friendly-Fire Protection: teammates bounce harmlessly without losing hearts!
+	if RoundManager._activeTeamMode and (active.teamId or 0) > 0 and active.teamId == victim.teamId then
+		MarbleSFX:FireAllClients("Clink", victimMarble.Position, 35)
+		return
+	end
+
 	local victimPos = victimMarble.Position
 	local attackerMarble = (victimMarble == m1) and m2 or m1
 	local isCrimsonHit = MarblePhysicsService.HasCrimsonBoost(attackerMarble)
+	local isThunderHit = MarblePhysicsService.HasThunderBoost(attackerMarble)
 	if isCrimsonHit then
 		MarbleVFX:FireAllClients("Skill", victimPos, { skillId = "CrimsonDrive", action = "Impact" })
+	end
+	if isThunderHit then
+		MarbleVFX:FireAllClients("Skill", victimPos, { skillId = "ThunderFlash", action = "Impact" })
+	end
+	if attackerMarble and MarblePhysicsService.ConsumeSolarNova(attackerMarble) then
+		triggerSolarNovaBlast(active, attackerMarble.Position)
+	end
+	if attackerMarble then
+		local fireWave, waveDir = MarblePhysicsService.ConsumeCrescentWave(attackerMarble)
+		if fireWave then
+			triggerCrescentWaveSlash(active, attackerMarble.Position, waveDir)
+		end
+	end
+
+	local function tryTriggerThunderChain()
+		if not isThunderHit or not attackerMarble or not attackerMarble.Parent then return end
+		if not MarblePhysicsService.CanThunderChain(attackerMarble) then return end
+		local bestPos: Vector3? = nil
+		local bestDist = math.huge
+		for _, cand in RoundManager._participants do
+			if cand ~= active and cand ~= victim and not cand.eliminated and not cand.left and cand.marble and cand.marble.Parent then
+				local isTeammate = RoundManager._activeTeamMode and (active.teamId or 0) > 0 and active.teamId == cand.teamId
+				if not isTeammate then
+					local d = (Vector2.new(cand.marble.Position.X, cand.marble.Position.Z) - Vector2.new(victimPos.X, victimPos.Z)).Magnitude
+					if d < bestDist then
+						bestDist = d
+						bestPos = cand.marble.Position
+					end
+				end
+			end
+		end
+		local chainTarget = bestPos or ArenaGridManager.GetHoleCenter()
+		local fromPos = attackerMarble.Position
+		if MarblePhysicsService.TriggerThunderChain(attackerMarble, chainTarget, GachaConfig.GetPowerMultiplier(active.marbleLevel)) then
+			MarbleVFX:FireAllClients("Skill", victimPos, {
+				skillId = "ThunderFlash",
+				action = "Chain",
+				fromPos = { fromPos.X, fromPos.Y, fromPos.Z },
+				toPos = { chainTarget.X, chainTarget.Y, chainTarget.Z },
+			})
+		end
 	end
 
 	-- Golden Aegis Shield blocks enemy hunter attack or hunter-strip 1 time!
@@ -577,8 +756,9 @@ local function handleMarbleHit(m1: BasePart, m2: BasePart)
 		if attackerMarble and attackerMarble.Parent and victimMarble.Parent and not victimMarble.Anchored then
 			local away = Vector3.new(victimPos.X - attackerMarble.Position.X, 0, victimPos.Z - attackerMarble.Position.Z)
 			local dir = (away.Magnitude > 0.05) and away.Unit or Vector3.new(1, 0, 0)
+			local aegisMult = GachaConfig.GetPowerMultiplier(victim.marbleLevel)
 			victimMarble.AssemblyLinearVelocity = Vector3.new(dir.X * 14, 2.0, dir.Z * 14)
-			attackerMarble.AssemblyLinearVelocity = Vector3.new(-dir.X * 24, 3.0, -dir.Z * 24)
+			attackerMarble.AssemblyLinearVelocity = Vector3.new(-dir.X * 24 * aegisMult, 3.0, -dir.Z * 24 * aegisMult)
 		end
 		RoundManager._lastMessage = victim.name .. " เกราะทองคำกันไว้ได้! (Golden Aegis!)"
 		MarbleSFX:FireAllClients("Clink", victimPos, 55)
@@ -595,6 +775,7 @@ local function handleMarbleHit(m1: BasePart, m2: BasePart)
 			RoundManager._lastMessage = active.name .. " ปลดอีของ " .. victim.name .. "! (ดีดต่อ)"
 			MarbleSFX:FireAllClients("Clink", victimPos)
 			MarbleVFX:FireAllClients("Damage", victimPos, { victim.color.R, victim.color.G, victim.color.B })
+			tryTriggerThunderChain()
 			broadcastState()
 			return
 		end
@@ -645,6 +826,11 @@ local function handleMarbleHit(m1: BasePart, m2: BasePart)
 			active.score += 2
 			RoundManager._extraTurn = true
 			RoundManager._lastMessage = active.name .. " ดีด " .. victim.name .. " แตก!" .. parryFailedTag .. " (+2 แต้ม, ดีดต่อ)"
+			if active.player and not active.isBot then
+				PlayerDataService.RecordKill(active.player)
+				PlayerDataService.AddCoins(active.player, GachaConfig.Rewards.Kill)
+				GachaService.PushProfile(active.player, string.format("+%d เหรียญ • ยิงแตก! (Kill)", GachaConfig.Rewards.Kill), Color3.fromRGB(255, 214, 72))
+			end
 			MarbleSFX:FireAllClients("Shatter", victimPos)
 			local st = victim.style or {}
 			local pri = st.primary or victim.color
@@ -655,6 +841,7 @@ local function handleMarbleHit(m1: BasePart, m2: BasePart)
 				{ sec.R, sec.G, sec.B },
 				{ shl.R, shl.G, shl.B },
 			})
+			tryTriggerThunderChain()
 			broadcastState()
 		else
 			-- Give surviving victim marble a smooth escape roll away from shooter so it can roll into cover!
@@ -663,17 +850,23 @@ local function handleMarbleHit(m1: BasePart, m2: BasePart)
 				local away = Vector3.new(victimPos.X - attackerMarble.Position.X, 0, victimPos.Z - attackerMarble.Position.Z)
 				local curVel = victimMarble.AssemblyLinearVelocity
 				local curPlanar = Vector2.new(curVel.X, curVel.Z).Magnitude
-				local knockSpd = isCrimsonHit and 34 or 22
+				local isBoostHit = isCrimsonHit or isThunderHit
+				local knockSpd = isBoostHit and 34 or 22
 				if away.Magnitude > 0.05 and curPlanar < knockSpd then
 					local dir = away.Unit
-					victimMarble.AssemblyLinearVelocity = Vector3.new(dir.X * knockSpd, math.max(curVel.Y, isCrimsonHit and 4.0 or 2.5), dir.Z * knockSpd)
+					victimMarble.AssemblyLinearVelocity = Vector3.new(dir.X * knockSpd, math.max(curVel.Y, isBoostHit and 4.0 or 2.5), dir.Z * knockSpd)
 				end
 			end
 			active.score += 1
 			RoundManager._extraTurn = true
 			RoundManager._lastMessage = string.format("%s ยิงโดน %s!%s (เหลือ ♥%d, +1 แต้ม, ดีดต่อ)", active.name, victim.name, parryFailedTag, remaining)
+			if active.player and not active.isBot then
+				PlayerDataService.AddCoins(active.player, GachaConfig.Rewards.HeartHit)
+				GachaService.PushProfile(active.player, string.format("+%d เหรียญ • ยิงโดนหัวใจ!", GachaConfig.Rewards.HeartHit), Color3.fromRGB(255, 198, 92))
+			end
 			MarbleSFX:FireAllClients("Capture", victimPos)
 			MarbleVFX:FireAllClients("Damage", victimPos, { victim.color.R, victim.color.G, victim.color.B })
+			tryTriggerThunderChain()
 			broadcastState()
 		end
 	elseif victim.isHunter then
@@ -682,17 +875,39 @@ local function handleMarbleHit(m1: BasePart, m2: BasePart)
 		RoundManager._lastMessage = active.name .. " ชนปลดอีของ " .. victim.name .. "!"
 		MarbleSFX:FireAllClients("Clink", victimPos)
 		MarbleVFX:FireAllClients("Damage", victimPos, { victim.color.R, victim.color.G, victim.color.B })
+		tryTriggerThunderChain()
 		broadcastState()
 	end
 end
 
 local function checkRoundWinner()
 	local alive = getAliveParticipants()
-	if #alive == 1 and #RoundManager._participants > 1 then
-		return alive[1]
-	end
 	if #alive == 0 then
 		return nil
+	end
+	if RoundManager._activeTeamMode then
+		local firstTeam = alive[1].teamId or 0
+		if firstTeam > 0 then
+			local allSameTeam = true
+			for i = 2, #alive do
+				if (alive[i].teamId or 0) ~= firstTeam then
+					allSameTeam = false
+					break
+				end
+			end
+			if allSameTeam then
+				return {
+					isTeamWin = true,
+					teamId = firstTeam,
+					name = "ทีม " .. tostring(firstTeam),
+					key = "TEAM_" .. tostring(firstTeam),
+				}
+			end
+			return false
+		end
+	end
+	if #alive == 1 and #RoundManager._participants > 1 then
+		return alive[1]
 	end
 	return false
 end
@@ -762,6 +977,12 @@ function RoundManager.GetDebugState()
 	return buildStateSnapshot()
 end
 
+function RoundManager.ApplyOwnedStyle(player: Player, styleIdx: number)
+	if RoundManager._applyStyleFn then
+		RoundManager._applyStyleFn(player, styleIdx, false)
+	end
+end
+
 function RoundManager.Start()
 	if RoundManager._running then return end
 	RoundManager._running = true
@@ -770,11 +991,9 @@ function RoundManager.Start()
 	MarblePhysicsService.OnMarbleHit(handleMarbleHit)
 
 	for _, plr in Players:GetPlayers() do
-		setReplicationFocus(plr, nil)
 		watchPlayerPresence(plr)
 	end
 	Players.PlayerAdded:Connect(function(plr)
-		setReplicationFocus(plr, nil)
 		watchPlayerPresence(plr)
 	end)
 
@@ -799,9 +1018,26 @@ function RoundManager.Start()
 		broadcastState()
 	end)
 
-	RequestStudioSolo.OnServerEvent:Connect(function(_player: Player)
+	RequestStudioSolo.OnServerEvent:Connect(function(player: Player)
 		if not RunService:IsStudio() then return end
+		local st, teamMap = LobbyTowerService.GetPlayerQueueSelection(player)
+		if st then
+			RoundManager._pendingQueueMatch = {
+				station = st,
+				players = { player },
+				teamMap = teamMap,
+			}
+		end
 		RoundManager._studioSoloEnabled = true
+	end)
+
+	LobbyTowerService.SetQueueMatchReadyCallback(function(station: any, queuedPlayers: { Player }, teamMap: { [string]: number }?)
+		if RoundManager._phase ~= "Lobby" then return end
+		RoundManager._pendingQueueMatch = {
+			station = station,
+			players = queuedPlayers,
+			teamMap = teamMap,
+		}
 	end)
 
 	RequestParry.OnServerEvent:Connect(function(player: Player)
@@ -813,11 +1049,11 @@ function RoundManager.Start()
 		if active and active.key == key then return end -- Only non-active players can parry!
 
 		local now = os.clock()
-		if now < (RoundManager._parryCooldownUntil[key] or 0) then return end
+		if (RoundManager._parryCooldownTurns[key] or 0) > 0 then return end
 
-		local cdSec = ArenaConfig.ParryCooldown or 30
+		local cdTurns = ArenaConfig.ParryCooldownTurns or 2
 		local winSec = ArenaConfig.ParryWindow or 3.5
-		RoundManager._parryCooldownUntil[key] = now + cdSec
+		RoundManager._parryCooldownTurns[key] = cdTurns
 		RoundManager._parryActiveUntil[key] = now + winSec
 		local seq = (RoundManager._parrySeq[key] or 0) + 1
 		RoundManager._parrySeq[key] = seq
@@ -850,8 +1086,10 @@ function RoundManager.Start()
 	local function triggerVoidVortex(p: any, marble: BasePart)
 		if not p or not marble or not marble.Parent then return end
 		local skillCfg = getSkillConfigForStyle(p.style)
-		local cdTurns = (skillCfg and skillCfg.cooldownTurns) or (ArenaConfig.SkillCooldownTurns or 2)
-		local radius = ArenaConfig.VoidVortexRadius or 11.5
+		local baseCd = (skillCfg and skillCfg.cooldownTurns) or (ArenaConfig.SkillCooldownTurns or 2)
+		local cdTurns = GachaConfig.GetEffectiveCooldown(baseCd, p.marbleLevel)
+		local pMult = GachaConfig.GetPowerMultiplier(p.marbleLevel)
+		local radius = (ArenaConfig.VoidVortexRadius or 11.5) * pMult
 		local center = marble.Position
 		local holeCenter = ArenaGridManager.GetHoleCenter()
 		local holeXZ = Vector2.new(holeCenter.X, holeCenter.Z)
@@ -867,7 +1105,7 @@ function RoundManager.Start()
 					if dist >= 1.1 and dist <= radius then
 						-- Avoid sucking marbles straight into the hole cup inadvertently unless already on rim
 						local dir = delta.Unit
-						local pullSpd = math.clamp(dist * 2.3, 14, 26)
+						local pullSpd = math.clamp(dist * 2.3 * pMult, 14, 30)
 						local estLand = Vector2.new(op.X + dir.X * 2.0, op.Z + dir.Z * 2.0)
 						if (estLand - holeXZ).Magnitude < 1.5 then
 							pullSpd *= 0.65
@@ -894,17 +1132,29 @@ function RoundManager.Start()
 	local function applyPlayerStyleSelection(player: Player, arg: any, fromPedestal: boolean?)
 		if not isFiniteNumber(arg) then return end
 		local key = tostring(player.UserId)
-		local styleIdx = math.clamp(math.floor(arg), 1, 5)
+		local styleIdx = math.clamp(math.floor(arg), 1, #ArenaConfig.MarbleStyles)
+		if not PlayerDataService.OwnsMarble(player, styleIdx) then
+			GachaService.PushProfile(player, "🔒 ยังไม่มีลูกแก้วนี้! ไปสุ่มที่ตู้กาชาบนศาลา", Color3.fromRGB(255, 130, 110))
+			if fromPedestal then
+				GachaService.OpenGachaOnClient(player)
+			end
+			return
+		end
+		PlayerDataService.SetEquippedStyle(player, styleIdx)
+		PlayerDataService.SaveNow(player)
 		RoundManager._preferredStyleByKey[key] = styleIdx
 		local newStyle = ArenaConfig.MarbleStyles[styleIdx]
 		local skillCfg = getSkillConfigForStyle(newStyle)
+		local marbleLevel = PlayerDataService.GetMarbleLevel(player, styleIdx)
 		local p = RoundManager._participantsByKey[key]
 		if p and not p.isBot and not p.eliminated and not p.left then
 			local canSwapLive = (RoundManager._phase == "LagPhase" and not RoundManager._lagSubmitted[key])
 				or (RoundManager._phase == "PlayerTurn" and RoundManager._activeParticipant == p and RoundManager._pendingFlick == nil)
 			if canSwapLive then
+				p.styleIdx = styleIdx
 				p.style = newStyle
 				p.color = newStyle.primary
+				p.marbleLevel = marbleLevel
 				p.skillId = skillCfg and skillCfg.id or "CrimsonDrive"
 				p.armedSkill = ""
 				if p.marble and p.marble.Parent then
@@ -915,9 +1165,15 @@ function RoundManager.Start()
 		end
 		if fromPedestal then
 			MarbleSFX:FireClient(player, "Clink", Vector3.zero, 28)
+			local meta = GachaConfig.GetMarbleMeta(styleIdx)
+			GachaService.PushProfile(player, "✓ สวมใส่ " .. meta.thName .. " แล้ว!", Color3.fromRGB(130, 248, 168))
+		else
+			GachaService.PushProfile(player)
 		end
 		broadcastState()
 	end
+
+	RoundManager._applyStyleFn = applyPlayerStyleSelection
 
 	LobbyTowerService.SetSelectStyleCallback(function(plr: Player, styleIdx: number)
 		applyPlayerStyleSelection(plr, styleIdx, true)
@@ -950,7 +1206,8 @@ function RoundManager.Start()
 
 		local skillCfg = getSkillConfigForStyle(p.style)
 		local skillId = p.skillId or (skillCfg and skillCfg.id) or "CrimsonDrive"
-		local cdTurns = (skillCfg and skillCfg.cooldownTurns) or (ArenaConfig.SkillCooldownTurns or 2)
+		local baseCd = (skillCfg and skillCfg.cooldownTurns) or (ArenaConfig.SkillCooldownTurns or 2)
+		local cdTurns = GachaConfig.GetEffectiveCooldown(baseCd, p.marbleLevel)
 
 		if skillId == "GoldenAegis" then
 			if RoundManager._phase ~= "PlayerTurn" and RoundManager._phase ~= "WaitMarblesStop" then return end
@@ -963,6 +1220,69 @@ function RoundManager.Start()
 			RoundManager._lastMessage = p.name .. " กางเกราะทองคำ! (กันดาเมจ 1 ครั้ง)"
 			MarbleSFX:FireAllClients("Clink", marble.Position, 30)
 			MarbleVFX:FireAllClients("Skill", marble.Position, { skillId = "GoldenAegis", action = "Activate" })
+			broadcastState()
+			return
+		end
+
+		if skillId == "ClapSwap" then
+			if RoundManager._phase ~= "PlayerTurn" and RoundManager._phase ~= "WaitMarblesStop" then return end
+			local bestTarget: any = nil
+			local bestDist = math.huge
+			for _, cand in RoundManager._participants do
+				if cand ~= p and not cand.eliminated and not cand.left and cand.marble and cand.marble.Parent then
+					local isTeammate = RoundManager._activeTeamMode and (p.teamId or 0) > 0 and p.teamId == cand.teamId
+					if not isTeammate then
+						local d = (Vector2.new(cand.marble.Position.X, cand.marble.Position.Z) - Vector2.new(marble.Position.X, marble.Position.Z)).Magnitude
+						if d < bestDist then
+							bestDist = d
+							bestTarget = cand
+						end
+					end
+				end
+			end
+			if not bestTarget or not bestTarget.marble then
+				RoundManager._lastMessage = "ไม่พบลูกศัตรูสำหรับสลับตำแหน่ง!"
+				broadcastState()
+				return
+			end
+			local pPos = marble.Position
+			local tPos = bestTarget.marble.Position
+			marble.CFrame = CFrame.new(tPos.X, pPos.Y, tPos.Z)
+			bestTarget.marble.CFrame = CFrame.new(pPos.X, tPos.Y, pPos.Z)
+			bestTarget.marble.AssemblyLinearVelocity = Vector3.zero
+			bestTarget.marble.AssemblyAngularVelocity = Vector3.zero
+			p.armedSkill = ""
+			p.skillCooldown = cdTurns
+			RoundManager._usedSkillThisTurn = true
+			syncMarbleSkillAttrs(p)
+			RoundManager._lastMessage = string.format("%s ตบมือสลับร่างกับ %s! (Clap Swap!)", p.name, bestTarget.name)
+			MarbleSFX:FireAllClients("Capture", tPos)
+			MarbleVFX:FireAllClients("Skill", tPos, {
+				skillId = "ClapSwap",
+				action = "Swap",
+				fromPos = { pPos.X, pPos.Y, pPos.Z },
+				toPos = { tPos.X, tPos.Y, tPos.Z },
+			})
+			broadcastState()
+			return
+		end
+
+		if skillId == "ChronoFreeze" then
+			if RoundManager._phase ~= "PlayerTurn" then return end
+			for _, cand in RoundManager._participants do
+				if cand ~= p and not cand.eliminated and not cand.left and cand.marble and cand.marble.Parent then
+					MarblePhysicsService.FreezeMarble(cand.marble, 2.5)
+				end
+			end
+			RoundManager._chronoPauseUntil = os.clock() + 2.5
+			RoundManager._extraTurn = true
+			p.armedSkill = ""
+			p.skillCooldown = cdTurns
+			RoundManager._usedSkillThisTurn = true
+			syncMarbleSkillAttrs(p)
+			RoundManager._lastMessage = p.name .. " หยุดเวลาชั่วพริบตา! (แช่แข็ง + ดีดซ้ำ 1 ครั้ง)"
+			MarbleSFX:FireAllClients("FightGong", marble.Position)
+			MarbleVFX:FireAllClients("Skill", marble.Position, { skillId = "ChronoFreeze", action = "Freeze" })
 			broadcastState()
 			return
 		end
@@ -991,6 +1311,17 @@ function RoundManager.Start()
 				broadcastState()
 			elseif skillId == "VoidVortex" then
 				triggerVoidVortex(p, marble)
+			elseif skillId == "SolarNova" then
+				if MarblePhysicsService.ConsumeSolarNova(marble) then
+					triggerSolarNovaBlast(p, marble.Position)
+					broadcastState()
+				end
+			elseif skillId == "CrescentWave" then
+				local okW, wDir = MarblePhysicsService.ConsumeCrescentWave(marble)
+				if okW then
+					triggerCrescentWaveSlash(p, marble.Position, wDir)
+					broadcastState()
+				end
 			end
 		end
 	end)
@@ -1044,12 +1375,75 @@ function RoundManager.Start()
 		end
 	end)
 
-	RequestFlick.OnServerEvent:Connect(function(player: Player, dirX: any, dirY: any, dirZ: any, power: any)
+	local function applyAccuracyDeviation(dir: Vector3, signedOffset: number): (Vector3, string, number)
+		local cfg = ArenaConfig.PangyaBar
+		local pThresh = (cfg and cfg.PerfectThreshold) or 0.085
+		local gThresh = (cfg and cfg.GoodThreshold) or 0.22
+		local goodMaxYaw = (cfg and cfg.GoodMaxYawDeg) or 2.6
+		local slipMaxYaw = (cfg and cfg.SlipMaxYawDeg) or 8.5
+		local slipMaxPitch = (cfg and cfg.SlipMaxPitchDeg) or 1.6
+		local perfectBonus = (cfg and cfg.PerfectSpeedBonus) or 1.06
+
+		-- signedOffset in [-0.5, +0.5]: negative = needle left of center (deviate left), positive = right of center (deviate right)
+		local clamped = math.clamp(signedOffset, -0.5, 0.5)
+		local absOff = math.abs(clamped)
+		if absOff <= pThresh then
+			return dir, "Perfect", perfectBonus
+		end
+
+		local horizMag = Vector2.new(dir.X, dir.Z).Magnitude
+		local baseYaw = math.atan2(dir.X, dir.Z)
+		local basePitch = math.atan2(dir.Y, math.max(horizMag, 0.001))
+		-- In Roblox yaw where dir=(sin(yaw),0,cos(yaw)), decreasing yaw turns RIGHT on screen, increasing turns LEFT.
+		local sideSign = (clamped >= 0) and -1 or 1
+
+		local grade: string
+		local yawErrDeg: number
+		local pitchErrDeg = 0
+		if absOff <= gThresh then
+			grade = "Good"
+			local frac = math.clamp((absOff - pThresh) / math.max(gThresh - pThresh, 0.01), 0, 1)
+			yawErrDeg = 0.6 + frac * math.max(0, goodMaxYaw - 0.6)
+		else
+			grade = "Slip"
+			local frac = math.clamp((absOff - gThresh) / math.max(0.5 - gThresh, 0.01), 0, 1)
+			local minSlipYaw = goodMaxYaw + 1.4
+			yawErrDeg = math.min(slipMaxYaw, minSlipYaw + frac * math.max(0, slipMaxYaw - minSlipYaw))
+			local pitchSign = (RoundManager._rng:NextNumber() < 0.5) and -1 or 1
+			pitchErrDeg = pitchSign * slipMaxPitch * (0.25 + 0.75 * frac)
+		end
+
+		local minPitch = math.rad(ArenaConfig.MinPitchDeg or -10)
+		local maxPitch = math.rad(ArenaConfig.MaxPitchDeg or 24)
+		local newYaw = baseYaw + math.rad(sideSign * yawErrDeg)
+		local newPitch = math.clamp(basePitch + math.rad(pitchErrDeg), minPitch, maxPitch)
+		local cp = math.cos(newPitch)
+		local outDir = Vector3.new(math.sin(newYaw) * cp, math.sin(newPitch), math.cos(newYaw) * cp).Unit
+		return outDir, grade, 1.0
+	end
+
+	local function rollBotAccuracyError(): number
+		local cfg = ArenaConfig.PangyaBar
+		local pThresh = (cfg and cfg.PerfectThreshold) or 0.085
+		local gThresh = (cfg and cfg.GoodThreshold) or 0.22
+		local sign = (RoundManager._rng:NextNumber() < 0.5) and -1 or 1
+		local roll = RoundManager._rng:NextNumber()
+		if roll < 0.20 then
+			return sign * RoundManager._rng:NextNumber() * (pThresh * 0.85)
+		elseif roll < 0.75 then
+			return sign * (pThresh + 0.015 + RoundManager._rng:NextNumber() * math.max(0.01, gThresh - pThresh - 0.015))
+		else
+			return sign * (gThresh + 0.03 + RoundManager._rng:NextNumber() * math.max(0.02, 0.44 - gThresh - 0.03))
+		end
+	end
+
+	RequestFlick.OnServerEvent:Connect(function(player: Player, dirX: any, dirY: any, dirZ: any, power: any, accuracyOffset: any)
 		if not isFiniteNumber(dirX) or not isFiniteNumber(dirY) or not isFiniteNumber(dirZ) or not isFiniteNumber(power) then return end
 		local rawDir = Vector3.new(dirX, dirY, dirZ)
 		local horizMag = Vector2.new(rawDir.X, rawDir.Z).Magnitude
 		if horizMag < 0.01 then return end
 		local clampedPower = math.clamp(power, 0.08, 1.0)
+		local clampedErr = isFiniteNumber(accuracyOffset) and math.clamp(accuracyOffset, -0.5, 0.5) or 0
 		local rawPitch = math.atan2(rawDir.Y, horizMag)
 		local effPitch = ArenaConfig.ComputeEffectivePitchRad(rawPitch, clampedPower)
 		local yaw = math.atan2(rawDir.X, rawDir.Z)
@@ -1066,9 +1460,10 @@ function RoundManager.Start()
 			local marble = MarblePhysicsService.GetMarbleByOwner(key)
 			if marble and marble.Parent then
 				MarblePhysicsService.UpdateMarbleAimPose(marble, dir)
-				local speed = ArenaConfig.MinLaunchSpeed + clampedPower * (ArenaConfig.MaxLaunchSpeed - ArenaConfig.MinLaunchSpeed)
-				MarblePhysicsService.LaunchMarble(marble, dir * speed)
-				MarbleSFX:FireAllClients("Flick", marble.Position)
+				local finalDir, grade, speedMult = applyAccuracyDeviation(dir, clampedErr)
+				local speed = (ArenaConfig.MinLaunchSpeed + clampedPower * (ArenaConfig.MaxLaunchSpeed - ArenaConfig.MinLaunchSpeed)) * speedMult
+				MarblePhysicsService.LaunchMarble(marble, finalDir * speed)
+				MarbleSFX:FireAllClients("Flick", marble.Position, grade)
 			end
 			broadcastState()
 			return
@@ -1078,7 +1473,7 @@ function RoundManager.Start()
 		local active = RoundManager._activeParticipant
 		if not active or active.isBot or active.player ~= player then return end
 		if RoundManager._pendingFlick ~= nil then return end
-		RoundManager._pendingFlick = { dir = dir, power = clampedPower }
+		RoundManager._pendingFlick = { dir = dir, power = clampedPower, accuracyError = clampedErr }
 	end)
 
 	local function hasEnoughPlayers(): boolean
@@ -1122,97 +1517,75 @@ function RoundManager.Start()
 
 	while true do
 		RoundManager._studioSoloEnabled = false
+		RoundManager._pendingQueueMatch = nil
+		RoundManager._activeTeamMode = false
 		RoundManager._participants = {}
 		RoundManager._participantsByKey = {}
 		RoundManager._activeParticipant = nil
 		MarblePhysicsService.ResetRound()
+		LobbyTowerService.SetMatchInProgress(false)
 		LobbyTowerService.EnsureAllInLobby(getReadyPlayerList())
 
 		RoundManager._phase = "Lobby"
-		local minP = ArenaConfig.MinPlayersToStart or 2
-		local maxP = ArenaConfig.MaxPlayersPerMatch or 6
-		if not hasEnoughPlayers() then
-			RoundManager._timeLeft = 0
-			local readyCount = #getReadyPlayerList()
-			RoundManager._lastMessage = string.format("เดินชมสนามบนศาลา • รอผู้เล่น (%d/%d คน • สูงสุด %d คน)", readyCount, minP, maxP)
-			broadcastState()
-			local lobbyHeartbeat = 0
-			while not hasEnoughPlayers() do
-				local dt = task.wait(0.25)
-				lobbyHeartbeat += dt
-				local curReady = #getReadyPlayerList()
-				if curReady ~= readyCount or lobbyHeartbeat >= 1.0 then
-					lobbyHeartbeat = 0
-					readyCount = curReady
-					RoundManager._lastMessage = string.format("เดินชมสนามบนศาลา • รอผู้เล่น (%d/%d คน • สูงสุด %d คน)", readyCount, minP, maxP)
-					broadcastState()
-				end
-			end
-		end
-
-		if hasEnoughPlayers() and not RoundManager._studioSoloEnabled then
-			local lobbyDur = ArenaConfig.LobbyIntermissionDuration or 6.0
-			local lobbyElapsed = 0
-			local lobbyAcc = 0.25
-			while lobbyElapsed < lobbyDur do
-				if not hasEnoughPlayers() then
-					break
-				end
-				RoundManager._timeLeft = math.max(0, lobbyDur - lobbyElapsed)
-				RoundManager._lastMessage = string.format("พักบนศาลาชมวิว • เลือกลูกแก้วที่แท่นก่อนโหวตแมพ (%d คน)", #getReadyPlayerList())
-				if lobbyAcc >= 0.25 then
-					lobbyAcc = 0
-					broadcastState()
-				end
-				local dt = task.wait(0.1)
-				lobbyElapsed += dt
-				lobbyAcc += dt
-			end
-			if not hasEnoughPlayers() then
-				continue
-			end
-		end
-
-		-- Map Selection / Voting Phase before every round
-		table.clear(RoundManager._mapVotes)
-		RoundManager._phase = "MapVote"
-		local voteDur = ArenaConfig.MapVoteDuration or 8
-		RoundManager._timeLeft = voteDur
-		RoundManager._lastMessage = "โหวตเลือกแมพที่จะเล่น!"
+		RoundManager._timeLeft = 0
+		RoundManager._lastMessage = "เดินเหยียบแท่นนีออน (1v1 / 2-6 / 2v2) เพื่อเริ่มแข่ง!"
 		broadcastState()
 
-		local voteElapsed = 0
-		local voteBroadcast = 0
-		while voteElapsed < voteDur do
-			if not hasEnoughPlayers() then
-				break
-			end
-			local readyPlayers = getReadyPlayerList()
-			local allVoted = #readyPlayers > 0
-			for _, plr in readyPlayers do
-				if not RoundManager._mapVotes[tostring(plr.UserId)] then
-					allVoted = false
-					break
-				end
-			end
-			if allVoted and voteElapsed >= 1.2 then
-				break
-			end
-			local dt = task.wait(0.1)
-			voteElapsed += dt
-			voteBroadcast += dt
-			RoundManager._timeLeft = math.max(0, voteDur - voteElapsed)
-			if voteBroadcast >= 0.25 then
-				voteBroadcast = 0
+		local lobbyHeartbeat = 0
+		while (not RoundManager._pendingQueueMatch) and (not RoundManager._studioSoloEnabled) do
+			local dt = task.wait(0.20)
+			lobbyHeartbeat += dt
+			if lobbyHeartbeat >= 1.2 then
+				lobbyHeartbeat = 0
 				broadcastState()
 			end
 		end
 
-		if not hasEnoughPlayers() then
-			continue
+		LobbyTowerService.SetMatchInProgress(true)
+		local queueMatch = RoundManager._pendingQueueMatch
+		local stationMapId = (queueMatch and queueMatch.station and queueMatch.station.mapId) or "VOTE"
+		local chosenMapId: string
+
+		if stationMapId ~= "VOTE" and MapRegistry.GetById(stationMapId) then
+			chosenMapId = stationMapId
+		else
+			-- Map Selection / Voting Phase for FFA / Vote station
+			table.clear(RoundManager._mapVotes)
+			RoundManager._phase = "MapVote"
+			local voteDur = ArenaConfig.MapVoteDuration or 8
+			RoundManager._timeLeft = voteDur
+			RoundManager._lastMessage = "โหวตเลือกแมพที่จะเล่น!"
+			broadcastState()
+
+			local voteElapsed = 0
+			local voteBroadcast = 0
+			while voteElapsed < voteDur do
+				local readyPlayers = (queueMatch and queueMatch.players) or getReadyPlayerList()
+				if #readyPlayers == 0 and not RoundManager._studioSoloEnabled then
+					break
+				end
+				local allVoted = #readyPlayers > 0
+				for _, plr in readyPlayers do
+					if not RoundManager._mapVotes[tostring(plr.UserId)] then
+						allVoted = false
+						break
+					end
+				end
+				if allVoted and voteElapsed >= 1.2 then
+					break
+				end
+				local dt = task.wait(0.1)
+				voteElapsed += dt
+				voteBroadcast += dt
+				RoundManager._timeLeft = math.max(0, voteDur - voteElapsed)
+				if voteBroadcast >= 0.25 then
+					voteBroadcast = 0
+					broadcastState()
+				end
+			end
+			chosenMapId = pickWinningMapId()
 		end
 
-		local chosenMapId = pickWinningMapId()
 		local loadedMap, loadedInfo = MapManager.LoadMap(chosenMapId)
 		TempleDogService.OnMapLoaded(loadedMap, loadedInfo)
 		PortalService.OnMapLoaded(loadedMap, loadedInfo)
@@ -1231,7 +1604,7 @@ function RoundManager.Start()
 		RoundManager._sankInHoleThisTurn = false
 		table.clear(RoundManager._hitVictimsThisTurn)
 		table.clear(RoundManager._parryActiveUntil)
-		table.clear(RoundManager._parryCooldownUntil)
+		table.clear(RoundManager._parryCooldownTurns)
 		table.clear(RoundManager._parrySeq)
 		table.clear(RoundManager._feintCooldownUntil)
 		RoundManager._pendingFlick = nil
@@ -1248,7 +1621,7 @@ function RoundManager.Start()
 
 		MarblePhysicsService.ResetRound(slot.row, slot.col)
 		TempleDogService.OnNewRound()
-		setupParticipants()
+		setupParticipants(queueMatch)
 
 		local introDur = (RoundManager._roundNumber == 1)
 			and (ArenaConfig.IntroDurationFirst or 3.8)
@@ -1297,9 +1670,10 @@ function RoundManager.Start()
 					local botPitch = math.rad(2 + RoundManager._rng:NextNumber() * 4)
 					local cp = math.cos(botPitch)
 					local dir = Vector3.new(math.sin(baseYaw + spread) * cp, math.sin(botPitch), math.cos(baseYaw + spread) * cp).Unit
-					local speed = 22 + RoundManager._rng:NextNumber() * 10
-					MarblePhysicsService.LaunchMarble(marble, dir * speed)
-					MarbleSFX:FireAllClients("Flick", marble.Position)
+					local finalDir, grade, speedMult = applyAccuracyDeviation(dir, rollBotAccuracyError())
+					local speed = (22 + RoundManager._rng:NextNumber() * 10) * speedMult
+					MarblePhysicsService.LaunchMarble(marble, finalDir * speed)
+					MarbleSFX:FireAllClients("Flick", marble.Position, grade)
 					broadcastState()
 				end)
 			end
@@ -1364,6 +1738,7 @@ function RoundManager.Start()
 		RoundManager._turnIndex = 0
 		local winner = false
 		local keepCurrent = false
+		local turnCounter = 0
 		while winner == false do
 			local active
 			if keepCurrent and RoundManager._activeParticipant and not RoundManager._activeParticipant.eliminated and not RoundManager._activeParticipant.left then
@@ -1372,6 +1747,16 @@ function RoundManager.Start()
 				active = advanceTurnIndex()
 			end
 			keepCurrent = false
+			turnCounter += 1
+			if turnCounter > 1 then
+				-- Turn-based Parry Cooldown: decrement 1 turn at the start of each subsequent turn (2 ตาครั้ง)
+				for _, part in RoundManager._participants do
+					local curCd = RoundManager._parryCooldownTurns[part.key] or 0
+					if curCd > 0 then
+						RoundManager._parryCooldownTurns[part.key] = curCd - 1
+					end
+				end
+			end
 
 			if not active then
 				winner = nil
@@ -1403,15 +1788,29 @@ function RoundManager.Start()
 
 			local function launchWithArmedSkill(p: any, m: BasePart, dirVec: Vector3, baseSpeed: number)
 				local skillCfg = getSkillConfigForStyle(p.style)
-				local cdTurns = (skillCfg and skillCfg.cooldownTurns) or (ArenaConfig.SkillCooldownTurns or 2)
+				local baseCd = (skillCfg and skillCfg.cooldownTurns) or (ArenaConfig.SkillCooldownTurns or 2)
+				local cdTurns = GachaConfig.GetEffectiveCooldown(baseCd, p.marbleLevel)
+				local pMult = GachaConfig.GetPowerMultiplier(p.marbleLevel)
 				if (p.skillCooldown or 0) <= 0 and p.armedSkill == "CrimsonDrive" then
 					p.armedSkill = ""
 					p.skillCooldown = cdTurns
 					RoundManager._usedSkillThisTurn = true
 					syncMarbleSkillAttrs(p)
-					MarblePhysicsService.LaunchMarble(m, dirVec * baseSpeed, { skillId = "CrimsonDrive" })
+					MarblePhysicsService.LaunchMarble(m, dirVec * baseSpeed, { skillId = "CrimsonDrive", powerMult = pMult })
 					MarbleVFX:FireAllClients("Skill", m.Position, {
 						skillId = "CrimsonDrive",
+						action = "Launch",
+						dir = { dirVec.X, dirVec.Y, dirVec.Z },
+					})
+				elseif (p.skillCooldown or 0) <= 0 and p.armedSkill == "ThunderFlash" then
+					p.armedSkill = ""
+					p.skillCooldown = cdTurns
+					RoundManager._usedSkillThisTurn = true
+					syncMarbleSkillAttrs(p)
+					RoundManager._lastMessage = p.name .. " อัสนีวาบเดียว! (Thunder Flash!)"
+					MarblePhysicsService.LaunchMarble(m, dirVec * baseSpeed, { skillId = "ThunderFlash", powerMult = pMult })
+					MarbleVFX:FireAllClients("Skill", m.Position, {
+						skillId = "ThunderFlash",
 						action = "Launch",
 						dir = { dirVec.X, dirVec.Y, dirVec.Z },
 					})
@@ -1421,12 +1820,60 @@ function RoundManager.Start()
 					p.skillCooldown = cdTurns
 					RoundManager._usedSkillThisTurn = true
 					syncMarbleSkillAttrs(p)
-					MarblePhysicsService.LaunchMarble(m, dirVec * baseSpeed, { skillId = "TidalCurve", curveSign = cSign })
+					MarblePhysicsService.LaunchMarble(m, dirVec * baseSpeed, { skillId = "TidalCurve", curveSign = cSign, powerMult = pMult })
 					MarbleVFX:FireAllClients("Skill", m.Position, {
 						skillId = "TidalCurve",
 						action = "Launch",
 						curveSign = cSign,
 						ownerKey = p.key,
+					})
+				elseif (p.skillCooldown or 0) <= 0 and p.armedSkill == "SolarNova" then
+					p.armedSkill = ""
+					p.skillCooldown = cdTurns
+					RoundManager._usedSkillThisTurn = true
+					syncMarbleSkillAttrs(p)
+					RoundManager._lastMessage = p.name .. " ชาร์จระเบิดสุริยะ! (Solar Nova!)"
+					MarblePhysicsService.LaunchMarble(m, dirVec * baseSpeed * 1.12, { skillId = "SolarNova", powerMult = pMult })
+					MarbleVFX:FireAllClients("Skill", m.Position, { skillId = "SolarNova", action = "Launch" })
+				elseif (p.skillCooldown or 0) <= 0 and p.armedSkill == "ShadowSplit" then
+					p.armedSkill = ""
+					p.skillCooldown = cdTurns
+					RoundManager._usedSkillThisTurn = true
+					syncMarbleSkillAttrs(p)
+					RoundManager._lastMessage = p.name .. " แยกร่างเงา! (Shadow Split!)"
+					MarblePhysicsService.LaunchMarble(m, dirVec * baseSpeed, { skillId = "ShadowSplit", powerMult = pMult })
+					local leftDir = (CFrame.Angles(0, math.rad(18), 0):VectorToWorldSpace(dirVec)).Unit
+					local rightDir = (CFrame.Angles(0, math.rad(-18), 0):VectorToWorldSpace(dirVec)).Unit
+					MarblePhysicsService.SpawnShadowClone(m, p.style, leftDir, baseSpeed * pMult, p.key)
+					MarblePhysicsService.SpawnShadowClone(m, p.style, rightDir, baseSpeed * pMult, p.key)
+					MarbleVFX:FireAllClients("Skill", m.Position, { skillId = "ShadowSplit", action = "Launch" })
+				elseif (p.skillCooldown or 0) <= 0 and p.armedSkill == "RubberRicochet" then
+					p.armedSkill = ""
+					p.skillCooldown = cdTurns
+					RoundManager._usedSkillThisTurn = true
+					syncMarbleSkillAttrs(p)
+					RoundManager._lastMessage = p.name .. " เด้งยางยืด! (Rubber Ricochet!)"
+					MarblePhysicsService.LaunchMarble(m, dirVec * baseSpeed * 1.08, { skillId = "RubberRicochet", powerMult = pMult })
+					MarbleVFX:FireAllClients("Skill", m.Position, { skillId = "RubberRicochet", action = "Launch" })
+				elseif (p.skillCooldown or 0) <= 0 and p.armedSkill == "AeroGyro" then
+					p.armedSkill = ""
+					p.skillCooldown = cdTurns
+					RoundManager._usedSkillThisTurn = true
+					syncMarbleSkillAttrs(p)
+					RoundManager._lastMessage = p.name .. " ลูกปั่นมุดหลุม! (Aero Gyro!)"
+					MarblePhysicsService.LaunchMarble(m, dirVec * baseSpeed, { skillId = "AeroGyro", powerMult = pMult })
+					MarbleVFX:FireAllClients("Skill", m.Position, { skillId = "AeroGyro", action = "Launch" })
+				elseif (p.skillCooldown or 0) <= 0 and p.armedSkill == "CrescentWave" then
+					p.armedSkill = ""
+					p.skillCooldown = cdTurns
+					RoundManager._usedSkillThisTurn = true
+					syncMarbleSkillAttrs(p)
+					RoundManager._lastMessage = p.name .. " เตรียมคลื่นดาบจันทรา! (Crescent Wave!)"
+					MarblePhysicsService.LaunchMarble(m, dirVec * baseSpeed * 1.08, { skillId = "CrescentWave", powerMult = pMult })
+					MarbleVFX:FireAllClients("Skill", m.Position, {
+						skillId = "CrescentWave",
+						action = "Launch",
+						dir = { dirVec.X, 0, dirVec.Z },
 					})
 				else
 					MarblePhysicsService.LaunchMarble(m, dirVec * baseSpeed)
@@ -1445,7 +1892,10 @@ function RoundManager.Start()
 						syncMarbleSkillAttrs(active)
 						MarbleVFX:FireAllClients("Skill", marble.Position, { skillId = "GoldenAegis", action = "Activate" })
 						broadcastState()
-					elseif sid == "CrimsonDrive" or sid == "TidalCurve" or (sid == "VoidVortex" and active.isHunter) or (sid == "JadeBrake" and not active.isHunter) then
+					elseif sid == "CrimsonDrive" or sid == "ThunderFlash" or sid == "TidalCurve"
+						or sid == "SolarNova" or sid == "ShadowSplit" or sid == "RubberRicochet"
+						or sid == "AeroGyro" or sid == "CrescentWave"
+						or (sid == "VoidVortex" and active.isHunter) or (sid == "JadeBrake" and not active.isHunter) then
 						active.armedSkill = sid
 						syncMarbleSkillAttrs(active)
 						broadcastState()
@@ -1471,9 +1921,10 @@ function RoundManager.Start()
 					local botPitch = math.rad(3)
 					local cp = math.cos(botPitch)
 					local dir = Vector3.new(math.sin(yaw) * cp, math.sin(botPitch), math.cos(yaw) * cp).Unit
-					local nudgeSpeed = 20 + RoundManager._rng:NextNumber() * 14
-					launchWithArmedSkill(active, marble, dir, nudgeSpeed)
-					MarbleSFX:FireAllClients("Flick", marble.Position)
+					local finalDir, grade, speedMult = applyAccuracyDeviation(dir, rollBotAccuracyError())
+					local nudgeSpeed = (20 + RoundManager._rng:NextNumber() * 14) * speedMult
+					launchWithArmedSkill(active, marble, finalDir, nudgeSpeed)
+					MarbleSFX:FireAllClients("Flick", marble.Position, grade)
 				else
 					MarblePhysicsService.SetMarbleHover(marble, false)
 				end
@@ -1489,7 +1940,9 @@ function RoundManager.Start()
 						break
 					end
 					local dt = task.wait(0.05)
-					elapsed += dt
+					if os.clock() >= (RoundManager._chronoPauseUntil or 0) then
+						elapsed += dt
+					end
 					lastBroadcast += dt
 					RoundManager._timeLeft = math.max(0, ArenaConfig.TurnDuration - elapsed)
 					if lastBroadcast >= 0.25 then
@@ -1508,9 +1961,10 @@ function RoundManager.Start()
 					local f = RoundManager._pendingFlick
 					RoundManager._pendingFlick = nil
 					MarblePhysicsService.UpdateMarbleAimPose(marble, f.dir)
-					local speed = ArenaConfig.MinLaunchSpeed + f.power * (ArenaConfig.MaxLaunchSpeed - ArenaConfig.MinLaunchSpeed)
-					launchWithArmedSkill(active, marble, f.dir, speed)
-					MarbleSFX:FireAllClients("Flick", marble.Position)
+					local finalDir, grade, speedMult = applyAccuracyDeviation(f.dir, f.accuracyError or 0)
+					local speed = (ArenaConfig.MinLaunchSpeed + f.power * (ArenaConfig.MaxLaunchSpeed - ArenaConfig.MinLaunchSpeed)) * speedMult
+					launchWithArmedSkill(active, marble, finalDir, speed)
+					MarbleSFX:FireAllClients("Flick", marble.Position, grade)
 				else
 					active.armedSkill = ""
 					syncMarbleSkillAttrs(active)
@@ -1581,6 +2035,12 @@ function RoundManager.Start()
 			end
 
 			MarblePhysicsService.StopAllMarbles()
+			if active and not active.eliminated and not active.left and marble and marble.Parent then
+				local okW, wDir = MarblePhysicsService.ConsumeCrescentWave(marble)
+				if okW then
+					triggerCrescentWaveSlash(active, marble.Position, wDir)
+				end
+			end
 			if not RoundManager._sankInHoleThisTurn and active and not active.eliminated and not active.left and marble and marble.Parent and MarblePhysicsService.IsMarbleInHole(marble) then
 				handleMarbleScored(marble)
 			end
@@ -1604,8 +2064,26 @@ function RoundManager.Start()
 
 		RoundManager._phase = "RoundEnd"
 		RoundManager._activeParticipant = nil
-		if winner and winner.key then
+		if winner and winner.isTeamWin then
+			for _, p in RoundManager._participants do
+				if p.teamId == winner.teamId then
+					RoundManager._winsByKey[p.key] = (RoundManager._winsByKey[p.key] or 0) + 1
+					if p.player and not p.isBot then
+						PlayerDataService.RecordWin(p.player)
+						PlayerDataService.AddCoins(p.player, GachaConfig.Rewards.RoundWin)
+						PlayerDataService.SaveNow(p.player)
+						GachaService.PushProfile(p.player, string.format("+%d เหรียญ • ชนะยกทีม (%s)! 🏆", GachaConfig.Rewards.RoundWin, winner.name), Color3.fromRGB(255, 224, 68))
+					end
+				end
+			end
+		elseif winner and winner.key then
 			RoundManager._winsByKey[winner.key] = (RoundManager._winsByKey[winner.key] or 0) + 1
+			if winner.player and not winner.isBot then
+				PlayerDataService.RecordWin(winner.player)
+				PlayerDataService.AddCoins(winner.player, GachaConfig.Rewards.RoundWin)
+				PlayerDataService.SaveNow(winner.player)
+				GachaService.PushProfile(winner.player, string.format("+%d เหรียญ • ชนะรอบที่ %d! 🏆", GachaConfig.Rewards.RoundWin, RoundManager._roundNumber), Color3.fromRGB(255, 224, 68))
+			end
 		end
 		RoundManager._winnerName = (winner and winner.name) or "ไม่มีผู้ชนะ"
 		RoundManager._lastMessage = "ผู้ชนะรอบนี้: " .. RoundManager._winnerName

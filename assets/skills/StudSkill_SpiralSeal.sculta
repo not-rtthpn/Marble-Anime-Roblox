@@ -1,0 +1,93 @@
+# StudSkill_SpiralSeal V2 (Amber_Fox - ShadowSplit / Giant 4-Blade Wind Shuriken + Crossed Twin Kunai)
+sr = 0.050
+sh = 0.042
+
+def stud_z(x, y, ztop) = cyl(sr, sh, segs=16, at=(x, y, ztop + sh / 2 - 0.008))
+def stud_y(s, x, yface, z) = cyl(sr, sh, segs=16, axis=y, at=(x, yface + s * (sh / 2 - 0.008), z))
+
+c16 = cos(11.25 * pi / 180)
+
+# 1. Central Iron Shuriken Hub (clears R=0.50 marble)
+_hub_studs = [
+  stud_z(0.66 * cos(a * pi / 180), 0.66 * sin(a * pi / 180), 0.00)
+  for a in [0, 90, 180]
+]
+shuriken_hub = (
+  pipe(0.74 / c16, 0.58, 0.10, segs=16, at=(0, 0, -0.05))
+  | rot(0, 0, 11.25)
+  | add(_hub_studs)
+  | mat("shinobi_iron", color=(0.18, 0.20, 0.24), roughness=0.28, metallic=0.45)
+)
+
+# 2. Four Giant Swept Pinwheel Wind Shuriken Blades (45, 135, 225, 315 deg)
+def make_wind_blade(a) = (
+  (
+    box(0.20, 0.24, 0.08, at=(0.84, 0.02, -0.05))
+    | add(box(0.24, 0.22, 0.08, at=(1.02, 0.14, -0.04)))
+    | add(box(0.22, 0.15, 0.07, at=(1.20, 0.27, -0.03)))
+    | add([
+        stud_z(0.84, 0.02, -0.01),
+        stud_z(1.02, 0.14,  0.00),
+        stud_z(1.20, 0.27,  0.005)
+      ])
+  )
+  | rot(0, 0, a)
+  | mat("rasen_wind_cyan", color=(0.24, 0.88, 1.0), emissive=(0.10, 0.72, 1.0), emissive_strength=2.1, roughness=0.16)
+)
+wind_blade_ne = make_wind_blade(45)
+wind_blade_nw = make_wind_blade(135)
+wind_blade_sw = make_wind_blade(225)
+wind_blade_se = make_wind_blade(315)
+
+# 3. Front Amber-Orange Band + Silver Forehead Guard Plate
+front_band_orange = (
+  box(0.28, 0.10, 0.18, at=(0, 0.79, -0.02))
+  | add(box(0.52, 0.08, 0.18, at=(0, 0.85, -0.02)))
+  | add([
+      stud_z(-0.16, 0.85, 0.07),
+      stud_z( 0.16, 0.85, 0.07)
+    ])
+  | mat("amber_ninja_orange", color=(0.98, 0.48, 0.10), roughness=0.28, metallic=0.10)
+)
+
+front_metal_guard = (
+  box(0.34, 0.05, 0.12, at=(0, 0.915, -0.02))
+  | add([
+      stud_y(1, -0.10, 0.94, -0.02),
+      stud_y(1,  0.10, 0.94, -0.02)
+    ])
+  | mat("guard_silver", color=(0.82, 0.86, 0.92), roughness=0.20, metallic=0.65)
+)
+
+# 4. Rear Orange Ninja Scroll Holster (rear flat face at exact y = -0.95)
+ninja_scroll_mount = (
+  box(0.24, 0.14, 0.18, at=(0, -0.81, -0.03))
+  | add(box(0.56, 0.10, 0.26, at=(0, -0.90, 0.08)))
+  | add([
+      stud_z(-0.18, -0.90, 0.21),
+      stud_z( 0.00, -0.90, 0.21),
+      stud_z( 0.18, -0.90, 0.21)
+    ])
+  | mat("amber_ninja_orange", color=(0.98, 0.48, 0.10), roughness=0.28, metallic=0.10)
+)
+
+# 5. Twin Crossed Classic-Stud Ninja Kunai (X-mounted on back: Pommel Ring + Handle + Diamond Blade)
+def make_kunai(tilt_deg, yc, stud_dir) = (
+  (
+    (pipe(0.11, 0.055, 0.07, segs=12) | rot(90, 0, 0) | move(0, 0, -0.45))
+    | add(box(0.08, 0.07, 0.28, at=(0, 0, -0.23)))
+    | add(box(0.28, 0.07, 0.16, at=(0, 0, -0.03)))
+    | add(box(0.22, 0.07, 0.22, at=(0, 0,  0.14)))
+    | add(box(0.15, 0.07, 0.20, at=(0, 0,  0.33)))
+    | add(box(0.08, 0.07, 0.18, at=(0, 0,  0.50)))
+    | add([
+        stud_y(stud_dir, 0, stud_dir * 0.035, 0.14),
+        stud_y(stud_dir, 0, stud_dir * 0.035, 0.33)
+      ])
+  )
+  | rot(0, tilt_deg, 0)
+  | move(0, yc, 0.22)
+  | mat("kunai_steel", color=(0.76, 0.80, 0.86), roughness=0.22, metallic=0.62)
+)
+kunai_cross_a = make_kunai(34, -0.985, 1)
+kunai_cross_b = make_kunai(-34, -1.055, -1)
