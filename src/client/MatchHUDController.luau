@@ -628,7 +628,7 @@ function MatchHUDController.Init(screenGui: ScreenGui)
 		}
 		mBtn.Activated:Connect(function()
 			if rObj.entryRef then
-				showSkillPopover(rObj.entryRef, 112 + (i - 1) * 62)
+				showSkillPopover(rObj.entryRef, 64 + (i - 1) * 62)
 			end
 		end)
 		_rosterRows[i] = rObj
@@ -637,7 +637,7 @@ function MatchHUDController.Init(screenGui: ScreenGui)
 	-- Skill Info Popover Card (opens when clicking any marble pic in the Left Roster!)
 	local pop = Instance.new("Frame")
 	pop.Name = "MarbleSkillPopover"
-	pop.Position = UDim2.new(0, 256, 0, 112)
+	pop.Position = UDim2.new(0, 256, 0, 64)
 	pop.Size = UDim2.fromOffset(276, 122)
 	pop.BackgroundColor3 = T.SurfaceCream
 	pop.BackgroundTransparency = 0.02

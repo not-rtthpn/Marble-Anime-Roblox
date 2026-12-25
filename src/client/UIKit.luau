@@ -4,6 +4,7 @@
 -- native geometric vector icons (zero emojis, zero tofu boxes), zero RenderStepped loops.
 
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local UIKit = {}
 
@@ -421,6 +422,47 @@ function UIKit.PopIn(frame: GuiObject)
 	scale.Scale = 0.94
 	scale.Parent = frame
 	TweenService:Create(scale, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+end
+
+function UIKit.AttachResponsiveScale(target: Instance): UIScale
+	local existing = target:FindFirstChild("ResponsiveScale")
+	local uiScale: UIScale
+	if existing and existing:IsA("UIScale") then
+		uiScale = existing
+	else
+		uiScale = Instance.new("UIScale")
+		uiScale.Name = "ResponsiveScale"
+		uiScale.Parent = target
+	end
+
+	local vpConn: RBXScriptConnection? = nil
+	local function updateScale()
+		local cam = Workspace.CurrentCamera
+		if not cam then return end
+		local vp = cam.ViewportSize
+		if vp.X <= 0 or vp.Y <= 0 then return end
+		uiScale.Scale = math.clamp(math.min(vp.X / 1100, vp.Y / 580), 0.58, 1.0)
+	end
+
+	local function bindCamera()
+		if vpConn then
+			vpConn:Disconnect()
+			vpConn = nil
+		end
+		local cam = Workspace.CurrentCamera
+		if cam then
+			vpConn = cam:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+		end
+		updateScale()
+	end
+
+	local camChangedConn = Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCamera)
+	target.Destroying:Connect(function()
+		if vpConn then vpConn:Disconnect() end
+		camChangedConn:Disconnect()
+	end)
+	bindCamera()
+	return uiScale
 end
 
 return UIKit

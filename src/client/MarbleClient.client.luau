@@ -2345,7 +2345,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 	powerFillGradient.Color = ColorSequence.new(c0, c1)
 
 	local aliveInHud = isParticipant() and (state.phase ~= "Lobby" and state.phase ~= "MapVote" and state.phase ~= "RoundEnd" and state.phase ~= "RoundStart")
-	local showCurvedPower = aliveInHud and (shootable or state.phase == "WaitMarblesStop" or state.phase == "WaitLagStop")
+	local showCurvedPower = aliveInHud and shootable
 	MatchHUDController.UpdateCurvedPower(showCurvedPower, displayPower, c0, c1, myMarble and myMarble.Position or nil, camera, dt)
 
 	local baseY = (ArenaConfig.SurfaceY or 0) + (ArenaConfig.MarbleDiameter or 1.0) * 0.5

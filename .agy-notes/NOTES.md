@@ -125,6 +125,16 @@
   - **Verify Playtest (0 Lua runtime error):** `TitleActive=false`, Pet 3 ลูก (`14,13,9`) ลอยปกติใน Lobby และซ่อนตอนเข้าแมตช์, Lighting สลับ `14.80/1.35 → 13.80/1.95` + `LowSpecGraphics=true` / `GlobalShadows=false`, แคปภาพ Lobby & Match ไร้ซ้อนทับ, คำนวณ mobile `667×375` ช่องว่าง `TopTurnBar↔GraphicsModeBtn ≈ 62px`, `PlayerDataService` ไม่มี `IsStudio()` unlock block, `GachaConfig` ยังมี `BETATESTER` (หมายเหตุ: `ContentId: rbxassetid://114688351995604` asset-type warning เป็น external asset เดิม)
   - **Sync Studio → local `src/`:** ครบ **30/30 สคริปต์** (`0` byte mismatches) + เพิ่ม `ReplicatedFirst -> src/first` ใน `default.project.json`
   - **Save:** TeamCreate **v104** สำเร็จ (`save_place`) — *รอ Publish:* กด `Alt+P` ใน Roblox Studio ปล่อยขึ้น Public (ติด `computer-use` `update_in_progress`)
+- [x] **UI Quick Wins + Unified `ResponsiveScale` (2026-12-26, Studio TeamCreate v105):**
+  - `UIKit.luau`: เพิ่ม `UIKit.AttachResponsiveScale(target)` ใช้สูตร `clamp(min(vpX/1100, vpY/580), 0.58, 1.0)` พร้อมผูก `CurrentCamera`/`ViewportSize` และ cleanup ตอน `Destroying`
+  - `LightingController.client.luau`: ย้าย `GraphicsToggleHUD` เข้าธีม Style A Classic Stud Toy (`UIKit.StyleToyButton`), ลบ emoji `✨`/`⚡`, ใส่ `DeviceSafeInsets` + `AttachResponsiveScale`, และซ่อนปุ่มเมื่อ `PracticeTableActive=true`
+  - `MarbleClient.client.luau`: ซ่อน `CurvedPowerArc` ช่วง `WaitMarblesStop`/`WaitLagStop` (`aliveInHud and shootable`)
+  - `MatchHUDController.luau`: แก้ `MarbleSkillPopover` เยื้อง (`anchorY 112 → 64`)
+  - `GachaUIController.luau`: ขยาย `lvBadge` (`52 → 76px`), ลบ emoji `🐾` (`P#1 Lv.X`), และเพิ่ม `ClickOutsideClose` กดนอกกรอบเพื่อปิด modal (ยกเว้นตอนกำลังสุ่ม)
+  - `TitleLoadingScreen.client.luau`: ผูก `UIKit.AttachResponsiveScale(contentRoot)` (backdrop ยังเต็มจอ)
+  - `PracticeTableClient.client.luau`: ใส่ `DeviceSafeInsets` + `AttachResponsiveScale`, แทน emoji `⚡` ด้วย `PWR`, และเปลี่ยนคีย์มุมสูง `[C] → [V]` ให้ตรงแมตช์จริง
+  - **Verify Playtest (0 Lua runtime error):** `TitleScreen` `ContentScale=1.000`, `GraphicsToggleHUD` `Scale=1.000` (ซ่อนจริงตอน `PracticeTableActive=true`), `ClickOutsideClose=true`, `ArcVis=false`, `PopPos={0,256},{0,64}`, Mobile `667×375` ช่องว่าง `TopTurnBar↔GraphicsModeBtn = 118.8px`, แคปภาพ Title/Lobby/Match สะอาดเข้าชุด Classic Stud Toy ครบ
+  - **Save:** TeamCreate **v105** (`save_place`) — *รอ Publish:* กด `Alt+P` ใน Roblox Studio เพื่อปล่อยขึ้น Public
 - [ ] (ต้องกดเองถ้าต้องการเปิดให้เด็ก `<16` เล่น + ปรับหน้าร้าน) Creator Hub: กรอกประเภท, คำอธิบาย+Redeem Codes (รวม `BETATESTER`) จาก `docs/PUBLIC_TEST_LAUNCH_KIT.md`, ตั้ง Server Max Players = `8–12`, และกรอก Maturity Questionnaire ฉบับเต็ม
 - [ ] (ต้องใช้คนจริง) เทสต์หลายคนจริง `2–6` คน (Team Test กับ `chamontelascoop`) + ดูภาพจริงบน Mobile Emulator / มือถือจริง (iPhone SE)
 - [ ] (หมายเหตุเล็กน้อย) สังเกตจาก `Match_Desktop_1`: `CurvedPowerArc` ยังแสดงอยู่ช่วง `WaitMarblesStop` — ค่อยเช็กทีหลังว่าเป็นพฤติกรรมตั้งใจหรือควรซ่อนช่วงรอหยุด

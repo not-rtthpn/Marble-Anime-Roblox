@@ -12,6 +12,7 @@ local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
+local UIKit = require(script.Parent:WaitForChild("UIKit"))
 
 pcall(function()
 	ReplicatedFirst:RemoveDefaultLoadingScreen()
@@ -214,6 +215,7 @@ contentRoot.Size = UDim2.fromScale(1, 1)
 contentRoot.BackgroundTransparency = 1
 contentRoot.ZIndex = 10
 contentRoot.Parent = screenGui
+UIKit.AttachResponsiveScale(contentRoot)
 
 local logoBox = Instance.new("Frame")
 logoBox.Name = "LogoBox"

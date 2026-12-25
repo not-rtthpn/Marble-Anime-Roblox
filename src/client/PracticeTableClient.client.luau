@@ -152,9 +152,11 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "PracticeTableUI"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
+gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 gui.Enabled = false
 gui.DisplayOrder = 18
 gui.Parent = playerGui
+UIKit.AttachResponsiveScale(gui)
 
 local DARK_BG = T.SurfaceCream
 local GOLD = T.ToyGold
@@ -249,9 +251,9 @@ powerIcon.Position = UDim2.new(0.5, 0, 1, -10)
 powerIcon.Size = UDim2.fromOffset(30, 30)
 powerIcon.BackgroundTransparency = 1
 powerIcon.Font = Enum.Font.GothamBlack
-powerIcon.TextSize = 18
+powerIcon.TextSize = 11
 powerIcon.TextColor3 = GOLD
-powerIcon.Text = "⚡"
+powerIcon.Text = "PWR"
 powerIcon.ZIndex = 3
 powerIcon.Parent = powerFrame
 
@@ -265,7 +267,7 @@ camBtn.BackgroundTransparency = 0.14
 camBtn.Font = Enum.Font.GothamBold
 camBtn.TextSize = 15
 camBtn.TextColor3 = CREAM
-camBtn.Text = "มุมสูง [C]"
+camBtn.Text = "มุมสูง [V]"
 camBtn.Parent = gui
 UIKit.StyleToyButton(camBtn, T.SurfaceWarm, T.SurfaceLip, 4, 3)
 
@@ -824,7 +826,7 @@ end
 camBtn.Activated:Connect(function()
 	if not isActive then return end
 	overviewMode = not overviewMode
-	camBtn.Text = overviewMode and "มุมหลังลูก [C]" or "มุมสูง [C]"
+	camBtn.Text = overviewMode and "มุมหลังลูก [V]" or "มุมสูง [V]"
 end)
 
 resetBtn.Activated:Connect(function()
@@ -870,9 +872,9 @@ UserInputService.InputBegan:Connect(function(input, gp)
 			chargePower = 0.12
 			chargeDir = 1
 		end
-	elseif input.KeyCode == Enum.KeyCode.C then
+	elseif input.KeyCode == Enum.KeyCode.V then
 		overviewMode = not overviewMode
-		camBtn.Text = overviewMode and "มุมหลังลูก [C]" or "มุมสูง [C]"
+		camBtn.Text = overviewMode and "มุมหลังลูก [V]" or "มุมสูง [V]"
 	elseif input.KeyCode == Enum.KeyCode.R then
 		if activeTable then
 			resetArena(activeTable)

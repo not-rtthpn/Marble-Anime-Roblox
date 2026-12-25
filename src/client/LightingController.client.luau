@@ -10,6 +10,8 @@ local Workspace = game:GetService("Workspace")
 
 local localPlayer = Players.LocalPlayer
 local playerGui = localPlayer:WaitForChild("PlayerGui")
+local UIKit = require(script.Parent:WaitForChild("UIKit"))
+local T = UIKit.Theme
 
 -- Ensure Lighting post-processing effects exist locally
 local dof = Lighting:FindFirstChildOfClass("DepthOfFieldEffect")
@@ -145,60 +147,38 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "GraphicsToggleHUD"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
+gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 gui.DisplayOrder = 15
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = playerGui
+UIKit.AttachResponsiveScale(gui)
 
 local btn = Instance.new("TextButton")
 btn.Name = "GraphicsModeBtn"
 btn.AnchorPoint = Vector2.new(1, 0)
-btn.Position = UDim2.new(1, -16, 0, 12)
-btn.Size = UDim2.fromOffset(132, 32)
-btn.BackgroundColor3 = Color3.fromRGB(22, 26, 42)
-btn.BackgroundTransparency = 0.14
+btn.Position = UDim2.new(1, -14, 0, 8)
+btn.Size = UDim2.fromOffset(136, 34)
 btn.Font = Enum.Font.GothamBlack
 btn.TextSize = 12
 btn.TextColor3 = Color3.fromRGB(255, 232, 146)
-btn.TextStrokeColor3 = Color3.new(0, 0, 0)
+btn.TextStrokeColor3 = T.Outline
 btn.TextStrokeTransparency = 0.35
-btn.Text = "✨ กราฟิก: สวย"
-btn.AutoButtonColor = false
+btn.Text = "กราฟิก: สวย"
 btn.Parent = gui
 
-local corner = Instance.new("UICorner")
-corner.CornerRadius = UDim.new(1, 0)
-corner.Parent = btn
-
-local stroke = Instance.new("UIStroke")
-stroke.Color = Color3.fromRGB(250, 198, 52)
-stroke.Thickness = 2.0
-stroke.Transparency = 0.15
-stroke.Parent = btn
+local btnCtrl = UIKit.StyleToyButton(btn, T.SurfaceWarm, T.SurfaceLip, 4, 3)
 
 local function refreshBtnVisual()
 	if lowSpecMode then
-		btn.Text = "⚡ กราฟิก: ลื่นพิเศษ"
-		btn.TextColor3 = Color3.fromRGB(118, 248, 178)
-		btn.BackgroundColor3 = Color3.fromRGB(18, 34, 30)
-		stroke.Color = Color3.fromRGB(72, 236, 152)
+		btn.Text = "กราฟิก: ลื่นพิเศษ"
+		btn.TextColor3 = T.TextLight
+		btnCtrl.setColors(T.ToyGreen, T.ToyGreenLip)
 	else
-		btn.Text = "✨ กราฟิก: สวย"
+		btn.Text = "กราฟิก: สวย"
 		btn.TextColor3 = Color3.fromRGB(255, 232, 146)
-		btn.BackgroundColor3 = Color3.fromRGB(22, 26, 42)
-		stroke.Color = Color3.fromRGB(250, 198, 52)
+		btnCtrl.setColors(T.SurfaceWarm, T.SurfaceLip)
 	end
 end
-
-btn.MouseEnter:Connect(function()
-	TweenService:Create(btn, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = UDim2.fromOffset(138, 34),
-	}):Play()
-end)
-btn.MouseLeave:Connect(function()
-	TweenService:Create(btn, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = UDim2.fromOffset(132, 32),
-	}):Play()
-end)
 
 btn.Activated:Connect(function()
 	lowSpecMode = not lowSpecMode
@@ -219,7 +199,8 @@ RunService.Heartbeat:Connect(function(dt: number)
 	accum = 0
 
 	local onTitle = (localPlayer:GetAttribute("TitleScreenActive") == true)
-	gui.Enabled = not onTitle
+	local inPractice = (localPlayer:GetAttribute("PracticeTableActive") == true)
+	gui.Enabled = (not onTitle) and (not inPractice)
 
 	local desiredZone = "Lobby"
 	if not onTitle then

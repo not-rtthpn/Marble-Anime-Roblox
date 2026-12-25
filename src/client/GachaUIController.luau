@@ -223,14 +223,14 @@ local function rebuildInventory()
 		local lvBadge = Instance.new("TextLabel")
 		lvBadge.AnchorPoint = Vector2.new(1, 0)
 		lvBadge.Position = UDim2.new(1, -7, 0, 0)
-		lvBadge.Size = UDim2.fromOffset(52, 20)
+		lvBadge.Size = UDim2.fromOffset(76, 20)
 		lvBadge.BackgroundTransparency = 1
 		lvBadge.Font = Enum.Font.GothamBlack
 		lvBadge.TextSize = 10
 		lvBadge.TextXAlignment = Enum.TextXAlignment.Right
 		lvBadge.TextColor3 = owned and Color3.fromRGB(255, 244, 156) or Color3.fromRGB(235, 232, 224)
 		local petSlot = owned and petSlotMap[idx] or nil
-		lvBadge.Text = owned and (petSlot and string.format("🐾#%d Lv.%d", petSlot, lv) or string.format("Lv.%d", lv)) or "ล็อก"
+		lvBadge.Text = owned and (petSlot and string.format("P#%d Lv.%d", petSlot, lv) or string.format("Lv.%d", lv)) or "ล็อก"
 		lvBadge.ZIndex = 45
 		lvBadge.Parent = banner
 
@@ -347,8 +347,8 @@ local function rebuildInventory()
 				size = UDim2.new(1, -14, 0, 24),
 				faceColor = isPet and Color3.fromRGB(48, 198, 244) or (petFull and T.ToySlate or Color3.fromRGB(132, 96, 232)),
 				lipColor = isPet and Color3.fromRGB(24, 134, 184) or (petFull and T.ToySlateLip or Color3.fromRGB(84, 56, 168)),
-				text = isPet and string.format("🐾 โชว์ Pet #%d (กดถอด)", petSlot)
-					or (petFull and string.format("🐾 Pet เต็ม (%d/3)", petCount) or string.format("🐾 ลอยเป็น Pet (%d/3)", petCount)),
+				text = isPet and string.format("โชว์ Pet #%d (กดถอด)", petSlot)
+					or (petFull and string.format("Pet เต็ม (%d/3)", petCount) or string.format("ลอยเป็น Pet (%d/3)", petCount)),
 				textSize = 10,
 				radius = 7,
 				lipPx = 3,
@@ -807,6 +807,20 @@ function GachaUIController.Init(
 	overlay.ZIndex = 40
 	overlay.Parent = screenGui
 	_modalOverlay = overlay
+
+	local outsideClose = Instance.new("TextButton")
+	outsideClose.Name = "ClickOutsideClose"
+	outsideClose.Size = UDim2.fromScale(1, 1)
+	outsideClose.BackgroundTransparency = 1
+	outsideClose.Text = ""
+	outsideClose.AutoButtonColor = false
+	outsideClose.ZIndex = 40
+	outsideClose.Parent = overlay
+	outsideClose.Activated:Connect(function()
+		if not _isSpinning then
+			GachaUIController.CloseModal()
+		end
+	end)
 
 	local panel = Instance.new("Frame")
 	panel.Name = "GachaPanel"
