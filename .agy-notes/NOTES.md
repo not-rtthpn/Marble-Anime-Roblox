@@ -10,7 +10,7 @@
 - **Workflow:** Rojo + Wally + Git + Team Create / Team Test (พัฒนาร่วมกับเพื่อน `chamontelascoop`)
 - **Core Loop:**
   - `2–6` คน/แมตช์ (Studio มีปุ่มเทสต์คนเดียวเสกบอท 2 ตัว)
-  - ผู้เล่นไม่ได้ลงสนาม/ลูกแก้วแตก/รอคิว = เดินเล่นบน **ศาลาไม้ 2 ชั้น** ดูคนอื่นแข่งได้ (สไตล์ Natural Disaster Survival)
+  - ผู้เล่นไม่ได้ลงสนาม/ลูกแก้วแตก/รอคิว = เดินเล่นบน **วังลอยฟ้า (Celestial Palace Plaza)** มีแท่นคิว 3 โหมด (`1v1`, `2-6 FFA`, `2v2`), ตู้กาชา, โต๊ะซ้อม และป้าย Leaderboard โลก
   - เข้าแมตช์ → โหวตแมพ → Cutscene เปิดตัวเรียงแถว → ช่วง Lag โยนเข้าหลุมจัดลำดับ
   - **เป็นอี (`isHunter`):** ลงหลุมก่อนเพื่อเป็นอีไล่ชนคนอื่น; ถ้ายิงพลาด/หมดเวลา ต้องกลับมาลงหลุมใหม่
   - **หัวใจ (`3` ดวง):** คนที่ไม่ได้เป็นอีมี 3 หัวใจ โดนชนครบ 3 ครั้งลูกแก้วแตก (`Shatter`)
@@ -151,6 +151,13 @@
   - `LobbyTowerService.luau` + `RoundManager.luau`: ตัด `"60s"` → `"อันดับสด"`, ตัด `"! 3D"` / `"40%"`, ตัด Rarity อังกฤษซ้ำบนแท่นโชว์, และลบวงเล็บชื่อสกิลอังกฤษซ้ำ 11 จุดใน `_lastMessage`
   - **Verify Playtest (v110→v111, 0 game Lua error):** ตรวจครบทั้ง Title/Lobby/Match, `GFX_IN_LOBBY=true → GFX_IN_MATCH=false`, `LB_STATUS=อันดับสด`, `RULES_HAS_3D=false`, `RULES_HAS_40=false`, `SOLO_TXT=เล่นกับบอท`, `HINT_TXT=WASD เล็ง • Space ชาร์จและหยุดเข็ม`, `CODE_PH=กรอกโค้ดรางวัลที่นี่...`, `QSUB=รีเซ็ตทุกวัน 07:00 น.`, `AnalyticsService` ยิง Step 1+2 ปกติ
   - **Save:** TeamCreate **v111** (`save_place`) — *รอ Publish:* กด `Alt+P` ใน Roblox Studio เพื่อปล่อยขึ้น Public
+- [x] **จูน Pacing, Pangya, Extra Turn Cap, Skill-Based Parry & แก้บอท 2v2 (2026-12-26, Studio TeamCreate v112):**
+  - `ArenaConfig.luau`: `TurnDuration 15→12s`, `LagDuration 10→7s`, `LagStopTimeout 5.0→3.5s`, `WaitStopTimeout 7.5→5.0s`, `ParryWindow 3.5→1.6s`, `ParryChance 0.40→1.00`, `MaxExtraTurnsPerTurn = 2`, `PangyaBar` (`BaseNeedleSpeed 0.85→0.72`, `PowerSpeedScale 0.65→0.48`, `PerfectThreshold 0.085→0.095`), ลบ dead config (`ParryCooldown`, `LobbyIntermissionDuration`)
+  - `LobbyTowerService.luau`: เร่ง countdown แท่นคิวเป็น `2.0s` เมื่อคนครบเต็มแท่น (`total >= st.maxPlayers`), คง `5.0s` เมื่อยังไม่เต็ม
+  - `MarbleClient.client.luau`: ปรับความเร็วชาร์จแรง `1.15 → 0.95/s`
+  - `RoundManager.luau`: ลดพักประกาศลำดับ Lag `1.2 → 0.7s`, เพิ่มเวลาบอทก่อนดีด `0.8 → 1.3s` (ให้คนกด Parry ทัน), แก้บอท 2v2 ข้ามเพื่อนร่วมทีม (`other.teamId == active.teamId`), จำกัด Extra Turn สูงสุด `2` ครั้งติด/เทิร์น (`_chronoExtraTurn` ยังได้สิทธิ์แยก)
+  - **Verify Playtest (v112, 0 game Lua error):** `ArenaConfig` สดตรงทุกค่า, `ParryCooldown=nil`, `LobbyIntermissionDuration=nil`, `LagPhase_max=7.00`, `PlayerTurn_max=12.00`, `WaitMarblesStop_max=2.35` (early exit ปกติ), `AnalyticsService` ยิง Step 1+2 ปกติ
+  - **Save:** TeamCreate **v112** (`save_place`) — *รอ Publish:* กด `Alt+P` ใน Roblox Studio เพื่อปล่อยขึ้น Public
 - [ ] (ต้องกดเองถ้าต้องการเปิดให้เด็ก `<16` เล่น + ปรับหน้าร้าน) Creator Hub: กรอกประเภท, คำอธิบาย+Redeem Codes (รวม `BETATESTER`) จาก `docs/PUBLIC_TEST_LAUNCH_KIT.md`, ตั้ง Server Max Players = `8–12`, และกรอก Maturity Questionnaire ฉบับเต็ม
 - [ ] (ต้องใช้คนจริง) เทสต์หลายคนจริง `2–6` คน (Team Test กับ `chamontelascoop`) + ดูภาพจริงบน Mobile Emulator / มือถือจริง (iPhone SE)
 - [ ] (หมายเหตุ) `ThaiMarble_PlayerData_v1` ของบัญชี Studio ยังมีข้อมูล 14/14 ลูกแก้วที่เซฟไว้ก่อน v84 (ผู้เล่นใหม่จริงจะได้เริ่มต้น `300` เหรียญ + 1 ลูก)

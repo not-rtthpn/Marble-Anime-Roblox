@@ -1750,18 +1750,20 @@ function RoundManager.Start()
 				and ("จัดลำดับแล้ว! " .. first.name .. " ลงหลุมก่อน เริ่มดีด #1 (เป็นอี!)")
 				or ("จัดลำดับแล้ว! " .. first.name .. " ใกล้หลุมสุด เริ่มดีด #1")
 			broadcastState()
-			task.wait(1.2)
+			task.wait(0.7)
 		end
 
 		RoundManager._turnIndex = 0
 		local winner = false
 		local keepCurrent = false
+		local extraTurnStreak = 0
 		local turnCounter = 0
 		while winner == false do
 			local active
 			if keepCurrent and RoundManager._activeParticipant and not RoundManager._activeParticipant.eliminated and not RoundManager._activeParticipant.left then
 				active = RoundManager._activeParticipant
 			else
+				extraTurnStreak = 0
 				active = advanceTurnIndex()
 			end
 			keepCurrent = false
@@ -1920,12 +1922,15 @@ function RoundManager.Start()
 						broadcastState()
 					end
 				end
-				task.wait(0.8)
+				task.wait(1.3)
 				if not active.eliminated and not active.left and marble.Parent then
 					local targetPos = ArenaGridManager.GetHoleCenter()
 					if active.isHunter then
 						for _, other in RoundManager._participants do
 							if other ~= active and not other.eliminated and not other.left and other.marble and other.marble.Parent then
+								if RoundManager._activeTeamMode and other.teamId and other.teamId > 0 and other.teamId == active.teamId then
+									continue
+								end
 								targetPos = other.marble.Position
 								break
 							end
@@ -2081,8 +2086,20 @@ function RoundManager.Start()
 
 			winner = checkRoundWinner()
 			if winner == false and RoundManager._extraTurn and not active.eliminated and not active.left then
-				keepCurrent = true
-				RoundManager._chronoExtraTurn = false
+				local maxExtra = ArenaConfig.MaxExtraTurnsPerTurn or 2
+				if RoundManager._chronoExtraTurn then
+					keepCurrent = true
+					RoundManager._chronoExtraTurn = false
+				elseif extraTurnStreak < maxExtra then
+					keepCurrent = true
+					extraTurnStreak += 1
+				else
+					keepCurrent = false
+					extraTurnStreak = 0
+					RoundManager._lastMessage = string.format("%s ครบโควต้าดีดต่อ %d ครั้ง — สลับตา!", active.name, maxExtra)
+					broadcastState()
+					task.wait(0.6)
+				end
 			end
 		end
 

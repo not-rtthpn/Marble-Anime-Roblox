@@ -86,7 +86,7 @@
 - `A`/`D` (`Left`/`Right`): หมุนทิศเล็ง
 - `W`/`S` (`Up`/`Down`): ปรับองศาเงย/ก้มหัวลูกแก้ว (`MinPitchDeg = -10` ถึง `MaxPitchDeg = 24`)
 - `Space` (`ButtonA`/`ButtonR2`): ดีด 2 จังหวะแบบ Pangya — กดค้างชาร์จแรง → ปล่อยเพื่อล็อกแรง → กดซ้ำหยุดเข็มบนหลอดความแม่น (`PERFECT!` `+6%` ความเร็ว / `GOOD` / `SLIP!`)
-- `E` (`ButtonX`): เทิร์นตัวเอง = ใช้สกิล (`triggerSkill`), เทิร์นนอกรอบ = `Parry` (`40%`, CD `30s`, window `3.5s`)
+- `E` (`ButtonX`): เทิร์นตัวเอง = ใช้สกิล (`triggerSkill`), เทิร์นนอกรอบ = `Parry` (`100%`, CD `2 เทิร์น`, window `1.6s`)
 - `R`: ใช้สกิล (`triggerSkill`)
 - `Q` (`ButtonY`): สลับโค้งซ้าย/ขวา (`TidalCurve`)
 - `F`: `Feint` (หลอกดีด, CD `2.2s`)

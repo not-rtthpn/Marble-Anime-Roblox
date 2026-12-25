@@ -1674,9 +1674,13 @@ local function updateQueuePads(dt: number)
 			st.cardStatusLbl.Text = "กำลังแข่ง..."
 			st.cardStroke.Color = Color3.fromRGB(198, 56, 48)
 		elseif readyToStart then
+			local targetCd = (total >= st.maxPlayers) and 2.0 or 5.0
 			if st.countdown < 0 then
-				st.countdown = 5.0
+				st.countdown = targetCd
 			else
+				if total >= st.maxPlayers and st.countdown > 2.0 then
+					st.countdown = 2.0
+				end
 				st.countdown = math.max(0, st.countdown - dt)
 			end
 			padColor = NEON_GOLD

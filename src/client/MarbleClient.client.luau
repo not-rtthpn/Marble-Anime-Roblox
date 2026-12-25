@@ -2301,7 +2301,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 	end
 
 	if flickStep == "Charging" and shootable then
-		chargePower += chargeDir * dt * 1.15
+		chargePower += chargeDir * dt * 0.95
 		if chargePower >= 1.0 then
 			chargePower = 1.0
 			chargeDir = -1
