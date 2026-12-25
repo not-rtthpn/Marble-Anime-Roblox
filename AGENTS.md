@@ -13,7 +13,7 @@
 2. **ลิขสิทธิ์ (DMCA-Safe):** ใช้ชื่อสกิล, ไอคอน, เอฟเฟกต์, และเสียงที่คิดขึ้นเองทั้งหมด **ห้าม** ใส่ชื่ออนิเมะ, ชื่อตัวละคร, หรือชื่อท่าเฉพาะจากอนิเมะในเกม/โค้ด/UI
 3. **Avatar-free Camera:** `Players.CharacterAutoLoads = false` ผู้เล่นคือลูกแก้วมุมมองบุคคลที่ 3
 4. **กติกาหลัก:**
-   - ผู้เล่น `2–6` คน/แมตช์ (`MinPlayersToStart = 2`, `MaxPlayersPerMatch = 6`; Studio มี `RequestStudioSolo` เสกบอท 2 ตัว)
+   - ผู้เล่น `2–6` คน/แมตช์ (`MinPlayersToStart = 2`, `MaxPlayersPerMatch = 6`; `RequestStudioSolo` เปิดให้ทั้ง Studio และ Public ใช้เล่นกับบอท 2 ตัวได้เมื่อคนในเซิร์ฟเวอร์ `< 2` และอยู่หน้า `Lobby`)
    - ชนะแบบ **เหลือคนสุดท้าย (Last-Man-Standing)** เมื่อ `#alive == 1` เท่านั้น (ไม่มี `PointsToWinRound`)
    - **เป็นอี (`isHunter`):** ลงหลุมก่อนเพื่อเป็นอีไล่ชนคนอื่น; ถ้ายิงพลาดหรือหมดเวลา `isHunter` จะหลุด (`false`) และต้องกลับมาลงหลุมใหม่ก่อนถึงจะไล่ยิงต่อได้
    - **หัวใจ (`MaxHearts = 3`):** ไม่ใช่อีมี 3 ดวง โดนอีชนครบ 3 ครั้งจะแตก (`Shatter` VFX)
@@ -87,7 +87,7 @@
 
 ## 7. Gotchas & ข้อควรระวังสำคัญ
 - **Top HUD Inset:** `ThaiMarbleHUD` ต้องตั้ง `IgnoreGuiInset = true` ก่อน `ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets` ห้ามกลับเป็น `IgnoreGuiInset = false` (จะโดนบังคับกลับ `CoreUISafeInsets` ดัน UI ลง `58px` และทำให้ `WorldToViewportPoint` เยื้อง)
-- **โค้ดเทสต์ชั่วคราว:** `PlayerDataService.luau` มีบล็อก `if RunService:IsStudio() then` ปลดล็อก 14 ลูก + เหรียญขั้นต่ำ `5000` ต้องเอาออกก่อน Publish จริง
+- **โค้ดเทสต์ชั่วคราว (ลบแล้ว):** บล็อก `if RunService:IsStudio() then` ใน `PlayerDataService.luau` ที่เคยปลดล็อก 14 ลูก + เหรียญ `5000` ถูกลบออกแล้วใน Studio v84 (ตรวจซ้ำแล้ว `hasIsStudio = false`, `len = 18110`)
 - **ActiveMap vs Legacy:** ใช้ `MapManager.GetActiveMap()` เสมอ (`Workspace.ActiveMap` fallback `Map_ThaiMarble_MVP`) อย่าระบุ path ตายตัว
 - **Hole Re-Entry Bug (แก้แล้ว อย่าทำพัง):** ห้าม latch `st.scored = true` ถาวรเมื่อ callback คืน `false` — `AreAllMarblesStopped()` ต้องรอ `st.holeTimer > 0 and not st.scored` และ `SetMarbleHover(..., true)` / `pos.Y >= -0.55` ต้องรีเซ็ต `st.scored`/`holeTimer`/`ScoredInHole`
 - **Playtest Cache ใน Studio:** หลังแก้สคริปต์ใน `Edit` mode ให้หยุดและเริ่ม Playtest ใหม่ทุกครั้งเพื่อให้รันโค้ดล่าสุด

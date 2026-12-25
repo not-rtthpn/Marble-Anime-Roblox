@@ -99,7 +99,17 @@
   - `MatchHUDController.luau`: ชดเชย `ResponsiveScale` ใน `WorldToViewportPoint` (`UpdatePowerArc`, `projectMarbleScreenPos`)
   - `PlayerDataService.luau`: **ลบบล็อก `if RunService:IsStudio()`** ปลดล็อก 14 ลูก + 5,000 เหรียญ + unused `RunService` import แล้ว
   - **Verify Playtest (0 console error):** Desktop `1350×588` → `Scale=1.000`, mobile math `667×375` → `Scale=0.606` (ทุกกรอบ `<= 354px`), ปุ่ม `เล่นกับบอท (1 คน + 2 บอท)` เข้าแมตช์เสก `Marble_1899332776`, `Marble_BOT_1`, `Marble_BOT_2` และ `_studioSoloEnabled` reset เป็น `false`
-- [ ] รับ feedback ความเร็วเข็ม/ความกว้างโซน `PangyaBar` และฟีลแรงเสียดทานใหม่หลังแก้ `grounded`/`isFlat`
+- [x] **Verify ก่อนเปิด Public Test (2026-12-25):**
+  - เช็ก Edit mode: `PlayerDataService.luau` (`len=18110`, `hasIsStudio=false`), `RoundManager.luau` (`hasChronoExtra=true`), `GachaConfig.luau` โค้ดครบ 4 โค้ด (`WELCOME=150`, `MARBLE100=100`, `THUNDER=300`, `WAVE2=500`)
+  - **Physics Drag สด (`grounded`/`isFlat`):** `Marble_1899332776` `t=0.0s: 54.73 (y=2.11) → 0.2s: 37.87 (y=0.50) → 0.4s: 33.87 (y=0.50)` (ตรงสูตร `math.exp(-0.42*dt)` ≈ `34.82`), ลงหลุม/บ่อหยุดนิ่งสะอาด `t=0.6s: 6.55 → 0.8s: 2.36 → 1.0s: 0.37 → 1.2s: 0.16 → 1.4s: 0.00 (y=2.10)`; `Marble_BOT_2` `28.69 → 6.44 → 2.06 → 1.83 → 1.44 → 1.14 → 0.00`
+  - **`ChronoFreeze` สด (`#13 Solar_Clockwork`):** ยิงสกิลได้จริง (`USE_MSG='HAN4 หยุดเวลาชั่วพริบตา! (แช่แข็ง + ดีดซ้ำ 1 ครั้ง)'`, `AFTER_CD=4`, `Marble_BOT_1` velocity `0.00`), ตรวจโค้ด `_chronoExtraTurn` ใน `RoundManager.luau` (`L1280-1297`, `L1957`, `L2063-2080`) ถูกต้อง — *หมายเหตุ:* รอบจบก่อนถึงเทิร์นถัดไปที่ `cd=0` เลยยังไม่ได้ยืนยันกรณี `cd=0` + ยิงพลาดแล้วดีดซ้ำ 2 เทิร์นติดแบบ end-to-end
+  - **Mobile HUD Audit (`667×375`, `mobScale=0.6064`):** ทั้งในแมตช์ (`TopTurnBar`, `LeftPlayerRoster`, `CurvedPowerArc`, `PangyaBarHolder`, `HintPill`, `OverviewButton`, `SkillButton`, `ParryButton`) และหน้า Lobby (`StatusPill`, `GachaTopBar`, `StudioSoloButton`) = **0 OOB, 0 Overlaps** (ช่องว่าง `PangyaBarHolder↔SkillButton = 20px`, `PangyaBarHolder↔HintPill = 14px`)
+  - **แคปภาพ Desktop ยืนยัน:** `Match_Desktop_1` & `Lobby_Desktop_1` คมชัดสไตล์ Classic Stud Toy, Cloud Save เหรียญเพิ่มสด `2640 → 2660`
+  - **จบรอบกลับศาลา & ออกกลางเทิร์น:** จบรอบ `RoundEnd (ผู้ชนะรอบนี้: บอท 1)` → กลับ `phase=Lobby` Avatar อยู่บนศาลา (`-6.0, 323.5, 497.5`) สะอาด, ตรวจโค้ด `PlayerRemoving` / `active.left` (`L1007-1017`, `L1945-1971`) ปลอดภัยไม่ค้าง, Console **0 runtime error**
+- [x] **อัปเดต `AGENTS.md` (ข้อ 4 & 7) + สร้าง `docs/PUBLIC_TEST_LAUNCH_KIT.md` (2026-12-25):** ครบ Checklist, คำอธิบาย TH/EN, Redeem Codes, แบบฟอร์ม Feedback, สคริปต์โปรโมท TH/EN, แผน Soft Launch 3 วัน (DMCA-Safe 100%)
+- [ ] รับ feedback ความเร็วเข็ม/ความกว้างโซน `PangyaBar` และฟีลแรงเสียดทานจริงจากผู้เล่น Public Test
 - [ ] (เลือกทำ) เพิ่ม `PangyaBar` ให้โต๊ะซ้อม `PracticeTableClient`
-- [ ] เทสต์หลายคนจริง `2–6` คน (Team Test กับ `chamontelascoop`) + เทสต์ภาพจริงบน Mobile Emulator (iPhone SE)
-- [ ] **File → Publish to Roblox** เมื่อพร้อมให้ผู้เล่นจริงเข้า
+- [ ] (ต้องใช้คนจริง) เทสต์หลายคนจริง `2–6` คน (Team Test กับ `chamontelascoop`) + ดูภาพจริงบน Mobile Emulator / มือถือจริง (iPhone SE)
+- [ ] (ต้องกดเอง) **File → Publish to Roblox**, ตั้ง Privacy = Public, ทำ Maturity & Compliance Questionnaire, ตั้ง Server Max Players = `8–12`
+- [ ] (หมายเหตุเล็กน้อย) สังเกตจาก `Match_Desktop_1`: `CurvedPowerArc` ยังแสดงอยู่ช่วง `WaitMarblesStop` — ค่อยเช็กทีหลังว่าเป็นพฤติกรรมตั้งใจหรือควรซ่อนช่วงรอหยุด
+- [ ] (หมายเหตุ) `ThaiMarble_PlayerData_v1` ของบัญชี Studio ยังมีข้อมูล 14/14 ลูกแก้วที่เซฟไว้ก่อน v84 (ผู้เล่นใหม่จริงจะได้เริ่มต้น `300` เหรียญ + 1 ลูก)
