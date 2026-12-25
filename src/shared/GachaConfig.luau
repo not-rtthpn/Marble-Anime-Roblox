@@ -30,6 +30,7 @@ GachaConfig.Codes = {
 	MARBLE100 = { coins = 100, label = "โค้ดโบนัสดีดลูกแก้ว" },
 	THUNDER = { coins = 300, label = "โค้ดทดลองอัสนีคราม" },
 	WAVE2 = { coins = 500, label = "โค้ดฉลองสกิล Wave 2 ครบ 8 ตัว" },
+	BETATESTER = { coins = 0, unlockAll = true, label = "โค้ดเบต้าเทส ปลดล็อกลูกแก้วครบทุกอัน" },
 }
 
 export type RarityInfo = {

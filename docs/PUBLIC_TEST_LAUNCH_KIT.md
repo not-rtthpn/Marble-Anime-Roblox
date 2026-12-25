@@ -43,12 +43,13 @@
 • กด E / R ใช้สกิลลูกแก้ว (นอกเทิร์นกด E เพื่อปัดป้อง Parry, กด F หลอกดีด, Q สลับโค้ง)
 • 14 ลายลูกแก้วพร้อมสกิลเฉพาะตัว (คริมสันไดรฟ์, คลื่นปั่นโค้ง, เกราะทองคำ, หยกเบรก, หลุมดำดูด, อัสนีวาบเดียว, หยุดเวลา, คลื่นดาบจันทรา และอีกเพียบ!)
 
-โค้ดแจกเหรียญช่วง Public Test (รวม 1,050 + เหรียญเริ่มต้น 300 = 1,350 เหรียญ!)
-• WELCOME  → +150 เหรียญ
-• MARBLE100 → +100 เหรียญ
-• THUNDER  → +300 เหรียญ
-• WAVE2    → +500 เหรียญ
-(กรอกได้ที่เมนู "คลัง" ด้านซ้ายบน)
+โค้ดแจกของช่วง Public Test
+• BETATESTER → ปลดล็อกลูกแก้วครบ 14 อันฟรี!
+• WELCOME    → +150 เหรียญ
+• MARBLE100  → +100 เหรียญ
+• THUNDER    → +300 เหรียญ
+• WAVE2      → +500 เหรียญ
+(รวม 1,050 + เหรียญเริ่มต้น 300 = 1,350 เหรียญ! กรอกได้ที่เมนู "คลัง" ด้านซ้ายบน)
 
 หมายเหตุช่วง Public Test
 • เกมยังอยู่ในช่วงทดสอบ อาจมีบั๊กหรือการปรับสมดุลสกิล/ความเร็วเข็ม
@@ -70,12 +71,13 @@ How to Play
 • Press E / R for your marble's skill (off-turn E = Parry, F = Feint, Q = flip curve)
 • Collect & upgrade 14 unique glass marbles (Lv.1–3) with original abilities!
 
-Public Test Redeem Codes (1,050 bonus + 300 starter = 1,350 coins!)
-• WELCOME   → +150 Coins
-• MARBLE100 → +100 Coins
-• THUNDER   → +300 Coins
-• WAVE2     → +500 Coins
-(Redeem inside the Inventory menu, top-left!)
+Public Test Redeem Codes
+• BETATESTER → Unlock ALL 14 Marbles FREE!
+• WELCOME    → +150 Coins
+• MARBLE100  → +100 Coins
+• THUNDER    → +300 Coins
+• WAVE2      → +500 Coins
+(1,050 bonus + 300 starter = 1,350 coins! Redeem inside Inventory, top-left!)
 
 Public Test Notice
 • Expect balance tweaks and bug fixes while we test with the community.

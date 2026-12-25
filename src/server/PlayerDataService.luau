@@ -475,9 +475,27 @@ function PlayerDataService.TryRedeemCode(player: Player, rawCode: string): (bool
 		return false, "ใช้โค้ดนี้ไปแล้ว", 0
 	end
 	p.RedeemedCodes[code] = true
-	p.Coins += cfg.coins
+	local bonusCoins = cfg.coins or 0
+	if bonusCoins > 0 then
+		p.Coins += bonusCoins
+	end
+	if cfg.unlockAll then
+		for _, entry in GachaConfig.MarblePool do
+			local sk = tostring(entry.styleIdx)
+			p.OwnedMarbles[sk] = true
+			if not p.MarbleLevels[sk] then
+				p.MarbleLevels[sk] = 1
+			end
+		end
+	end
 	PlayerDataService.MarkDirty(player)
-	return true, string.format("แลกโค้ด %s สำเร็จ! +%d เหรียญ", code, cfg.coins), cfg.coins
+	if cfg.unlockAll then
+		if bonusCoins > 0 then
+			return true, string.format("แลกโค้ด %s สำเร็จ! ปลดล็อกลูกแก้วครบ %d อัน +%d เหรียญ", code, #GachaConfig.MarblePool, bonusCoins), bonusCoins
+		end
+		return true, string.format("แลกโค้ด %s สำเร็จ! ปลดล็อกลูกแก้วครบ %d อันแล้ว", code, #GachaConfig.MarblePool), 0
+	end
+	return true, string.format("แลกโค้ด %s สำเร็จ! +%d เหรียญ", code, bonusCoins), bonusCoins
 end
 
 function PlayerDataService.GetSnapshot(player: Player)

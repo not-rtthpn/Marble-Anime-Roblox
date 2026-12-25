@@ -109,7 +109,18 @@
 - [x] **อัปเดต `AGENTS.md` (ข้อ 4 & 7) + สร้าง `docs/PUBLIC_TEST_LAUNCH_KIT.md` (2026-12-25):** ครบ Checklist, คำอธิบาย TH/EN, Redeem Codes, แบบฟอร์ม Feedback, สคริปต์โปรโมท TH/EN, แผน Soft Launch 3 วัน (DMCA-Safe 100%)
 - [ ] รับ feedback ความเร็วเข็ม/ความกว้างโซน `PangyaBar` และฟีลแรงเสียดทานจริงจากผู้เล่น Public Test
 - [ ] (เลือกทำ) เพิ่ม `PangyaBar` ให้โต๊ะซ้อม `PracticeTableClient`
+- [x] **Publish & เปิด Public บน Roblox + อัปโหลด Icon/Thumbnail (2026-12-25):**
+  - ลิงก์เกมสด: `https://www.roblox.com/games/105063576689838`
+  - Publish ล่าสุดผ่าน `ไฟล์ → เผยแพร่` สำเร็จ (`Marble พร้อมให้ทดสอบแล้ว!`)
+  - อัปโหลด Icon ([icon_anime_marbles.jpg](assets/store/icon_anime_marbles.jpg), `1024×1024`) และ Thumbnail ([thumbnail_anime_marbles.jpg](assets/store/thumbnail_anime_marbles.jpg), `1344×756`) ผ่านหน้า `รายละเอียดเกม` + กด `บันทึก` สำเร็จ
+  - ตอบคำถามเรตติ้ง `16+` = `ไม่`, `18+` = `ไม่` → สถานะขึ้น `Marble พร้อมให้บริการสำหรับผู้เล่นที่มีอายุ 16 ปีขึ้นไป!` (หมายเหตุ: Roblox ตั้งค่าเรตเริ่มต้น `16+` จนกว่าจะไปกรอกแบบสอบถาม Maturity ฉบับเต็มบน Creator Hub เพื่อเปิดให้เด็ก `<16` เข้าเล่นได้)
+  - *ยังไม่ได้แก้ (ตามขอบเขตงาน):* ชื่อเกมยังเป็น `Marble`, ประเภท/คำอธิบายยังว่าง, และ Server Max Players ยังไม่ได้ปรับเป็น `8–12`
+- [x] **เพิ่มโค้ด `BETATESTER` ปลดล็อกลูกแก้วครบ 14 อัน (2026-12-25, Studio v86):**
+  - `GachaConfig.luau`: เพิ่ม `BETATESTER = { coins = 0, unlockAll = true, label = "โค้ดเบต้าเทส ปลดล็อกลูกแก้วครบทุกอัน" }`
+  - `PlayerDataService.luau`: รองรับ `cfg.unlockAll` ใน `TryRedeemCode` (วนปลดล็อก `GachaConfig.MarblePool` ครบ 14 อัน + ตั้ง `MarbleLevels` ขั้นต่ำ `1` + กันใช้ซ้ำ + เซฟลง `ThaiMarble_PlayerData_v1`)
+  - Verify Playtest (`0` console error): `"betatester"` → `'แลกโค้ด BETATESTER สำเร็จ! ปลดล็อกลูกแก้วครบ 14 อันแล้ว'` (`owned=14`), กดซ้ำ `"BETATESTER"` → `'ใช้โค้ดนี้ไปแล้ว'`
+  - Save v86 + Publish ผ่าน `Alt+P` เรียบร้อย (แท็บ Studio ล้าง timestamp แล้ว; เกมชื่อ `Anime Marbles [PUBLIC TEST]`)
+- [ ] (ต้องกดเองถ้าต้องการเปิดให้เด็ก `<16` เล่น + ปรับหน้าร้าน) Creator Hub: กรอกประเภท, คำอธิบาย+Redeem Codes (รวม `BETATESTER`) จาก `docs/PUBLIC_TEST_LAUNCH_KIT.md`, ตั้ง Server Max Players = `8–12`, และกรอก Maturity Questionnaire ฉบับเต็ม
 - [ ] (ต้องใช้คนจริง) เทสต์หลายคนจริง `2–6` คน (Team Test กับ `chamontelascoop`) + ดูภาพจริงบน Mobile Emulator / มือถือจริง (iPhone SE)
-- [ ] (ต้องกดเอง) **File → Publish to Roblox**, ตั้ง Privacy = Public, ทำ Maturity & Compliance Questionnaire, ตั้ง Server Max Players = `8–12`
 - [ ] (หมายเหตุเล็กน้อย) สังเกตจาก `Match_Desktop_1`: `CurvedPowerArc` ยังแสดงอยู่ช่วง `WaitMarblesStop` — ค่อยเช็กทีหลังว่าเป็นพฤติกรรมตั้งใจหรือควรซ่อนช่วงรอหยุด
 - [ ] (หมายเหตุ) `ThaiMarble_PlayerData_v1` ของบัญชี Studio ยังมีข้อมูล 14/14 ลูกแก้วที่เซฟไว้ก่อน v84 (ผู้เล่นใหม่จริงจะได้เริ่มต้น `300` เหรียญ + 1 ลูก)
