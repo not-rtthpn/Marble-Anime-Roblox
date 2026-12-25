@@ -315,7 +315,7 @@ hunterBanner.TextSize = 13
 hunterBanner.TextColor3 = T.TextLight
 hunterBanner.TextStrokeColor3 = T.Outline
 hunterBanner.TextStrokeTransparency = 0.25
-hunterBanner.Text = "เป็นอี! ไล่ยิงคนอื่น (พลาด = ต้องลงหลุมใหม่)"
+hunterBanner.Text = "คุณเป็นอี! ไล่ชนคนอื่น"
 hunterBanner.Visible = false
 hunterBanner.Parent = screenGui
 UIKit.StyleToyPanel(hunterBanner, T.HeaderRed, 9, 2.4, T.HeaderRedLip)
@@ -856,7 +856,7 @@ local studioSoloBtn = UIKit.MakeToyButton({
 	size = UDim2.new(0, 272, 0, 46),
 	faceColor = T.ToyGreen,
 	lipColor = T.ToyGreenLip,
-	text = "เล่นกับบอท (1 คน + 2 บอท)",
+	text = "เล่นกับบอท",
 	textSize = 14,
 	radius = 12,
 	lipPx = 5,
@@ -1465,7 +1465,7 @@ local function refreshControlsText()
 	elseif pref == Enum.PreferredInput.Gamepad then
 		hintLabel.Text = "ดันสติ๊กเล็ง • กดค้าง R2/A ชาร์จ → ปล่อย → กดซ้ำหยุดเข็ม"
 	elseif pref == Enum.PreferredInput.KeyboardAndMouse then
-		hintLabel.Text = "WASD เล็ง • กดค้าง Space ชาร์จ → ปล่อย → กด Space หยุดเข็ม"
+		hintLabel.Text = "WASD เล็ง • Space ชาร์จและหยุดเข็ม"
 	else
 		hintLabel.Text = "ลากจอเล็ง • กดค้างชาร์จ → ปล่อย → แตะซ้ำหยุดเข็ม"
 	end
@@ -2010,7 +2010,7 @@ GameStateUpdate.OnClientEvent:Connect(function(snapshot)
 	else
 		hunterBanner.Size = UDim2.new(0, 326, 0, 28)
 		hunterBanner.BackgroundColor3 = Color3.fromRGB(215, 58, 42)
-		hunterBanner.Text = "เป็นอี! ไล่ยิงคนอื่น (พลาด = ต้องลงหลุมใหม่)"
+		hunterBanner.Text = "คุณเป็นอี! ไล่ชนคนอื่น"
 	end
 
 	local showHeartsHud = false
@@ -2191,11 +2191,11 @@ RunService.RenderStepped:Connect(function(dt: number)
 			parryButton.BackgroundColor3 = T.ToyYellow
 			parryButton.BackgroundTransparency = 0
 		elseif cdTurns > 0 then
-			parryButton.Text = string.format("รอแพรี่ (%d ตา)", math.ceil(cdTurns))
+			parryButton.Text = string.format("ปัดป้อง (%d ตา)", math.ceil(cdTurns))
 			parryButton.BackgroundColor3 = T.ToySlate
 			parryButton.BackgroundTransparency = 0.15
 		else
-			parryButton.Text = "ปัดป้อง [E] (40%)"
+			parryButton.Text = "ปัดป้อง [E]"
 			parryButton.BackgroundColor3 = T.ToyBlue
 			parryButton.BackgroundTransparency = 0
 		end

@@ -456,7 +456,7 @@ pressThaiLbl.TextSize = 23
 pressThaiLbl.TextColor3 = Color3.new(1, 1, 1)
 pressThaiLbl.TextStrokeColor3 = Color3.fromRGB(16, 14, 30)
 pressThaiLbl.TextStrokeTransparency = 0.08
-pressThaiLbl.Text = "✨ แตะหน้าจอเพื่อเข้าสู่เกม ✨"
+pressThaiLbl.Text = "แตะหน้าจอเพื่อเริ่ม"
 pressThaiLbl.ZIndex = 20
 pressThaiLbl.Parent = pressPill
 
@@ -469,7 +469,7 @@ pressEngLbl.TextSize = 12
 pressEngLbl.TextColor3 = GOLD_SOFT
 pressEngLbl.TextStrokeColor3 = Color3.new(0, 0, 0)
 pressEngLbl.TextStrokeTransparency = 0.25
-pressEngLbl.Text = "PRESS ANYWHERE TO START  •  คลิก / แตะ / กดปุ่มใดก็ได้"
+pressEngLbl.Text = "PRESS ANYWHERE TO START"
 pressEngLbl.ZIndex = 20
 pressEngLbl.Parent = pressPill
 
@@ -484,7 +484,7 @@ tipLbl.TextSize = 13
 tipLbl.TextColor3 = Color3.fromRGB(220, 232, 250)
 tipLbl.TextStrokeColor3 = Color3.new(0, 0, 0)
 tipLbl.TextStrokeTransparency = 0.2
-tipLbl.Text = "💡 เคล็ดลับ: เดินเหยียบแท่นนีออน (1v1 / 2-6 / 2v2) หน้าวังลอยฟ้าเพื่อลงแข่ง!"
+tipLbl.Text = "เคล็ดลับ: เดินเหยียบแท่นนีออนหน้าวังเพื่อเข้าคิวแข่ง!"
 tipLbl.ZIndex = 16
 tipLbl.Parent = contentRoot
 
@@ -498,6 +498,7 @@ verLbl.TextSize = 11
 verLbl.TextXAlignment = Enum.TextXAlignment.Right
 verLbl.TextColor3 = Color3.fromRGB(185, 200, 224)
 verLbl.Text = "v0.8 • วังลอยฟ้า & Pet Marbles"
+verLbl.Visible = RunService:IsStudio()
 verLbl.ZIndex = 16
 verLbl.Parent = contentRoot
 
@@ -525,11 +526,11 @@ clickCatcher.Parent = screenGui
 -- 5. ANIMATION, REAL LOADING SEQUENCE & LIVE 3D PALACE CAMERA SWEEP
 -- =========================================================================
 local TIPS = {
-	"💡 เคล็ดลับ: เดินเหยียบแท่นนีออน (1v1 / 2-6 / 2v2) หน้าวังลอยฟ้าเพื่อลงแข่ง!",
-	"💡 เคล็ดลับ: ลงหลุมก่อนจะเป็น 'อี' (ขึ้น ! 3D) ไล่ชนลูกแก้วคนอื่นให้หัวใจหมด!",
-	"💡 เคล็ดลับ: กดปัดป้อง [E] (Parry) ลดโอกาสเสียหัวใจ 40% คูลดาวน์ 2 ตา!",
-	"💡 เคล็ดลับ: ใส่ลูกแก้ว Pet ลอยข้างตัวโชว์เอฟเฟกต์สกิลได้สูงสุด 3 ลูกในคลัง!",
-	"💡 เคล็ดลับ: เดินข้ามสะพานเมฆด้านหลังวังไปซ้อมดีดที่เกาะฝึกมินิได้เลย!",
+	"เคล็ดลับ: เดินเหยียบแท่นนีออนหน้าวังเพื่อเข้าคิวแข่ง!",
+	"เคล็ดลับ: ลงหลุมก่อนจะเป็น 'อี' ไล่ชนคู่แข่งให้หัวใจหมด!",
+	"เคล็ดลับ: กดปัดป้อง [E] ช่วยกันไม่ให้เสียหัวใจได้!",
+	"เคล็ดลับ: ใส่ลูกแก้ว Pet ลอยข้างตัวได้สูงสุด 3 ลูกในคลัง!",
+	"เคล็ดลับ: เดินข้ามสะพานเมฆด้านหลังไปซ้อมดีดได้เลย!",
 }
 
 local isReady = false

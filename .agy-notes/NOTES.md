@@ -143,6 +143,14 @@
   - `GachaUIController.luau`: ปุ่ม `ภารกิจ` บน `GachaTopBar` (`406px`, mobile `667×375` ขวาสุด `254.7px`) + แท็บที่ 3 `Quests` (`QuestsView`, 3 การ์ด Style A + จุดเขียวเมื่อมีรางวัลรับได้, ไร้ emoji)
   - **Verify Playtest (v108→v109, 0 game Lua error):** พบ+แก้บั๊ก `GachaConfig` ตอนวาง `DailyQuests` โดน `return GachaConfig` บรรทัด 117 ใน `GetRarityInfo` และแก้ขอบเสา/มุมมองป้าย Leaderboard; ข้อมูลสด `OrderedDataStore` ขึ้น `#1 HAN4 — 4 ชนะ` / `#1 HAN4 — 6 แตก`, `TextFits=true` ครบ 6 ป้าย, `gapL=gapR=0.025`, `STEP1=true`, `CLAIM_LOW`/`CLAIM_BAD` กันถูกต้อง, `QuestsModal` 3 การ์ด + `GachaTopBar` (`คลัง 14/14`, `2630`) คมชัดไร้ซ้อนทับ
   - **Save:** TeamCreate **v109** (`save_place`) — *รอ Publish:* กด `Alt+P` ใน Roblox Studio เพื่อปล่อยขึ้น Public
+- [x] **Pack A + B: ล้าง Dev Leak และลด UI รกสายตา (2026-12-26, Studio TeamCreate v111):**
+  - `GachaUIController.luau`: ซ่อน `SaveStatusBadge` + toast `Studio API` นอก `RunService:IsStudio()`, ล้าง `"00:00 UTC"` → `"รีเซ็ตทุกวัน 07:00 น."`, ลบเฉลยโค้ดใน placeholder → `"กรอกโค้ดรางวัลที่นี่..."`, ตัด `"P#1"` บน `lvBadge`, ย่อปุ่ม Pet (`Pet #N (ถอด)` / `ใส่ Pet`), ลบข้อความซ้ำบนการ์ดล็อก และย่อแถวอัตราการสุ่ม
+  - `TitleLoadingScreen.client.luau`: ซ่อน `verLbl` (`v0.8`) นอก Studio, ตัดข้อความซ้ำ + emoji `✨`/`💡` และคำเทคนิค (`! 3D`, `(Parry)`, `40%`) ใน `TIPS`
+  - `LightingController.client.luau`: ซ่อน `GraphicsToggleHUD` ระหว่างแมตช์ (แสดงเฉพาะ `Lobby`)
+  - `MarbleClient.client.luau` + `MatchHUDController.luau`: ย่อ `เล่นกับบอท`, `ปัดป้อง [E]` / `ปัดป้อง (%d ตา)`, `คุณเป็นอี! ไล่ชนคนอื่น`, `HintLabel` (`WASD เล็ง • Space ชาร์จและหยุดเข็ม`), และเปลี่ยนป้ายวงกลม roster `SHD`/`OK` → `ปัด`/`พร้อม` (v111)
+  - `LobbyTowerService.luau` + `RoundManager.luau`: ตัด `"60s"` → `"อันดับสด"`, ตัด `"! 3D"` / `"40%"`, ตัด Rarity อังกฤษซ้ำบนแท่นโชว์, และลบวงเล็บชื่อสกิลอังกฤษซ้ำ 11 จุดใน `_lastMessage`
+  - **Verify Playtest (v110→v111, 0 game Lua error):** ตรวจครบทั้ง Title/Lobby/Match, `GFX_IN_LOBBY=true → GFX_IN_MATCH=false`, `LB_STATUS=อันดับสด`, `RULES_HAS_3D=false`, `RULES_HAS_40=false`, `SOLO_TXT=เล่นกับบอท`, `HINT_TXT=WASD เล็ง • Space ชาร์จและหยุดเข็ม`, `CODE_PH=กรอกโค้ดรางวัลที่นี่...`, `QSUB=รีเซ็ตทุกวัน 07:00 น.`, `AnalyticsService` ยิง Step 1+2 ปกติ
+  - **Save:** TeamCreate **v111** (`save_place`) — *รอ Publish:* กด `Alt+P` ใน Roblox Studio เพื่อปล่อยขึ้น Public
 - [ ] (ต้องกดเองถ้าต้องการเปิดให้เด็ก `<16` เล่น + ปรับหน้าร้าน) Creator Hub: กรอกประเภท, คำอธิบาย+Redeem Codes (รวม `BETATESTER`) จาก `docs/PUBLIC_TEST_LAUNCH_KIT.md`, ตั้ง Server Max Players = `8–12`, และกรอก Maturity Questionnaire ฉบับเต็ม
 - [ ] (ต้องใช้คนจริง) เทสต์หลายคนจริง `2–6` คน (Team Test กับ `chamontelascoop`) + ดูภาพจริงบน Mobile Emulator / มือถือจริง (iPhone SE)
 - [ ] (หมายเหตุ) `ThaiMarble_PlayerData_v1` ของบัญชี Studio ยังมีข้อมูล 14/14 ลูกแก้วที่เซฟไว้ก่อน v84 (ผู้เล่นใหม่จริงจะได้เริ่มต้น `300` เหรียญ + 1 ลูก)

@@ -711,7 +711,7 @@ function LobbyTowerService.BuildTower(): Model
 		rarityL.TextColor3 = rarityInfo.color
 		rarityL.TextStrokeColor3 = Color3.new(0, 0, 0)
 		rarityL.TextStrokeTransparency = 0.1
-		rarityL.Text = string.format("★ %s (%s)", string.upper(rarityInfo.id), rarityInfo.thName)
+		rarityL.Text = string.format("★ %s", rarityInfo.thName)
 		rarityL.Parent = bb
 
 		local titleL = Instance.new("TextLabel")
@@ -871,8 +871,8 @@ function LobbyTowerService.BuildTower(): Model
 	rBody.TextColor3 = Color3.fromRGB(244, 238, 226)
 	rBody.Text = table.concat({
 		"• เดินเหยียบแท่นนีออน (1v1 / 2-6 / 2v2) บนลานวังเพื่อเข้าคิว!",
-		"• ลงหลุมก่อน = เป็น 'อี' (ขึ้น ! 3D) ไล่ชนคนอื่น",
-		"• กดปัดป้อง [E] ลดโอกาสเสียหัวใจ 40% (คูลดาวน์ 2 ตา)",
+		"• ลงหลุมก่อน = เป็น 'อี' ไล่ชนคนอื่น",
+		"• กดปัดป้อง [E] ช่วยกันไม่ให้เสียหัวใจได้",
 		"• โหมด 2v2: เพื่อนร่วมทีมไม่ลดหัวใจกัน ชนะยกทีม!",
 		"• เดินข้ามสะพานเมฆด้านหลังไปซ้อมดีด หรือสุ่มกาชาที่ศาลาฝั่งขวา!",
 	}, "\n")
@@ -939,7 +939,7 @@ function LobbyTowerService.BuildTower(): Model
 	_lbStatusLbl.TextSize = 14
 	_lbStatusLbl.TextXAlignment = Enum.TextXAlignment.Right
 	_lbStatusLbl.TextColor3 = Color3.fromRGB(255, 245, 215)
-	_lbStatusLbl.Text = "อัปเดตทุก 60s"
+	_lbStatusLbl.Text = "อันดับสด"
 	_lbStatusLbl.Parent = lbHeaderBar
 
 	local lbDivider = Instance.new("Frame")
@@ -1547,7 +1547,7 @@ function LobbyTowerService.UpdateGlobalLeaderboard(winsRows: { any }, killsRows:
 		_lbKillsLbl.Text = formatLbRows(_cachedLbKills, "แตก")
 	end
 	if _lbStatusLbl then
-		_lbStatusLbl.Text = "อัปเดตสด • 60s"
+		_lbStatusLbl.Text = "อันดับสด"
 	end
 end
 

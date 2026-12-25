@@ -200,7 +200,6 @@ RunService.Heartbeat:Connect(function(dt: number)
 
 	local onTitle = (localPlayer:GetAttribute("TitleScreenActive") == true)
 	local inPractice = (localPlayer:GetAttribute("PracticeTableActive") == true)
-	gui.Enabled = (not onTitle) and (not inPractice)
 
 	local desiredZone = "Lobby"
 	if not onTitle then
@@ -213,6 +212,8 @@ RunService.Heartbeat:Connect(function(dt: number)
 			desiredZone = "Arena"
 		end
 	end
+
+	gui.Enabled = (desiredZone == "Lobby") and (not onTitle) and (not inPractice)
 
 	if desiredZone ~= currentZone then
 		applyZoneLighting(desiredZone, false)

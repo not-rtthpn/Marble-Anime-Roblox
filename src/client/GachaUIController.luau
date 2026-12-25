@@ -235,7 +235,7 @@ local function rebuildInventory()
 		lvBadge.TextXAlignment = Enum.TextXAlignment.Right
 		lvBadge.TextColor3 = owned and Color3.fromRGB(255, 244, 156) or Color3.fromRGB(235, 232, 224)
 		local petSlot = owned and petSlotMap[idx] or nil
-		lvBadge.Text = owned and (petSlot and string.format("P#%d Lv.%d", petSlot, lv) or string.format("Lv.%d", lv)) or "ล็อก"
+		lvBadge.Text = owned and string.format("Lv.%d", lv) or "ล็อก"
 		lvBadge.ZIndex = 45
 		lvBadge.Parent = banner
 
@@ -279,7 +279,7 @@ local function rebuildInventory()
 		bonusL.TextSize = 10
 		bonusL.TextXAlignment = Enum.TextXAlignment.Left
 		bonusL.TextColor3 = owned and Color3.fromRGB(92, 224, 142) or T.TextMuted
-		bonusL.Text = owned and GachaConfig.GetLevelTag(lv) or "สุ่มได้ที่ตู้กาชาในล็อบบี้"
+		bonusL.Text = owned and GachaConfig.GetLevelTag(lv) or ""
 		bonusL.ZIndex = 44
 		bonusL.Parent = card
 
@@ -352,8 +352,8 @@ local function rebuildInventory()
 				size = UDim2.new(1, -14, 0, 24),
 				faceColor = isPet and Color3.fromRGB(48, 198, 244) or (petFull and T.ToySlate or Color3.fromRGB(132, 96, 232)),
 				lipColor = isPet and Color3.fromRGB(24, 134, 184) or (petFull and T.ToySlateLip or Color3.fromRGB(84, 56, 168)),
-				text = isPet and string.format("โชว์ Pet #%d (กดถอด)", petSlot)
-					or (petFull and string.format("Pet เต็ม (%d/3)", petCount) or string.format("ลอยเป็น Pet (%d/3)", petCount)),
+				text = isPet and string.format("Pet #%d (ถอด)", petSlot)
+					or (petFull and string.format("Pet เต็ม (%d/3)", petCount) or "ใส่ Pet"),
 				textSize = 10,
 				radius = 7,
 				lipPx = 3,
@@ -551,6 +551,7 @@ local function refreshProfileUI()
 		_bagLbl.Text = string.format("คลัง (%d/%d)", countOwned(), #GachaConfig.MarblePool)
 	end
 	if _saveBadge and _saveBadgeLbl then
+		_saveBadge.Visible = RunService:IsStudio()
 		local isCloud = (_profile.saveMode == "Cloud") and (not _profile.memoryFallback)
 		if isCloud then
 			_saveBadge.BackgroundColor3 = T.ToyGreen
@@ -844,7 +845,7 @@ function GachaUIController.OpenModal(tab: string)
 		rebuildQuests()
 	end
 	refreshProfileUI()
-	if _profile.memoryFallback and not _warnedApiOff then
+	if RunService:IsStudio() and _profile.memoryFallback and not _warnedApiOff then
 		_warnedApiOff = true
 		showToast("ต้องเปิด Game Settings > Security > Enable Studio Access to API Services เพื่อเซฟ!", Color3.fromRGB(238, 74, 58))
 	end
@@ -1208,6 +1209,7 @@ function GachaUIController.Init(
 
 	local saveBadge = Instance.new("Frame")
 	saveBadge.Name = "SaveStatusBadge"
+	saveBadge.Visible = RunService:IsStudio()
 	saveBadge.AnchorPoint = Vector2.new(1, 0)
 	saveBadge.Position = UDim2.new(1, -18, 0, 61)
 	saveBadge.Size = UDim2.fromOffset(152, 24)
@@ -1245,7 +1247,7 @@ function GachaUIController.Init(
 	oddsL.Font = Enum.Font.GothamBlack
 	oddsL.TextSize = 11
 	oddsL.TextColor3 = T.TextMuted
-	oddsL.Text = "อัตรา:  ทั่วไป 55%  •  หายาก 30%  •  มหากาพย์ 12%  •  ตำนาน 3%   (ซ้ำคืน 75 เหรียญ)"
+	oddsL.Text = "ทั่วไป 55% • หายาก 30% • มหากาพย์ 12% • ตำนาน 3%"
 	oddsL.ZIndex = 42
 	oddsL.Parent = gView
 
@@ -1445,7 +1447,7 @@ function GachaUIController.Init(
 	codeBox.Font = Enum.Font.GothamBlack
 	codeBox.TextSize = 13
 	codeBox.TextXAlignment = Enum.TextXAlignment.Left
-	codeBox.PlaceholderText = "ใส่โค้ดรับเหรียญฟรี (WELCOME, THUNDER, WAVE2)"
+	codeBox.PlaceholderText = "กรอกโค้ดรางวัลที่นี่..."
 	codeBox.PlaceholderColor3 = T.TextMuted
 	codeBox.TextColor3 = T.TextLight
 	codeBox.ClearTextOnFocus = false
@@ -1491,7 +1493,7 @@ function GachaUIController.Init(
 	qSub.TextSize = 11
 	qSub.TextXAlignment = Enum.TextXAlignment.Left
 	qSub.TextColor3 = T.TextMuted
-	qSub.Text = "รีเซ็ตทุกวันเวลา 00:00 UTC (07:00 ไทย) • นับทั้งโหมดผู้เล่นและบอท"
+	qSub.Text = "รีเซ็ตทุกวัน 07:00 น."
 	qSub.ZIndex = 42
 	qSub.Parent = qView
 

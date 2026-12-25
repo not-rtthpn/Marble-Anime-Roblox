@@ -766,7 +766,7 @@ local function handleMarbleHit(m1: BasePart, m2: BasePart)
 			victimMarble.AssemblyLinearVelocity = Vector3.new(dir.X * 14, 2.0, dir.Z * 14)
 			attackerMarble.AssemblyLinearVelocity = Vector3.new(-dir.X * 24 * aegisMult, 3.0, -dir.Z * 24 * aegisMult)
 		end
-		RoundManager._lastMessage = victim.name .. " เกราะทองคำกันไว้ได้! (Golden Aegis!)"
+		RoundManager._lastMessage = victim.name .. " เกราะทองคำกันไว้ได้!"
 		MarbleSFX:FireAllClients("Clink", victimPos, 55)
 		MarbleVFX:FireAllClients("Skill", victimPos, { skillId = "GoldenAegis", action = "Break" })
 		broadcastState()
@@ -1091,7 +1091,7 @@ function RoundManager.Start()
 			local curPos = (curM and curM.Parent) and curM.Position or pos
 			MarbleVFX:FireAllClients("ParryResult", curPos, { success = false, targetKey = key, name = p.name })
 			if RoundManager._phase == "PlayerTurn" or RoundManager._phase == "WaitMarblesStop" then
-				RoundManager._lastMessage = p.name .. " ปัดป้องวืด! (FAIL!)"
+				RoundManager._lastMessage = p.name .. " ปัดป้องวืด!"
 				broadcastState()
 			end
 		end)
@@ -1137,7 +1137,7 @@ function RoundManager.Start()
 		syncMarbleSkillAttrs(p)
 		RoundManager._lastMessage = (#targets > 0)
 			and string.format("%s เปิดหลุมดำดูด! (ดึง %d ลูก)", p.name, #targets)
-			or (p.name .. " เปิดหลุมดำดูด! (Void Vortex!)")
+			or (p.name .. " เปิดหลุมดำดูด!")
 		MarbleSFX:FireAllClients("Hole", center)
 		MarbleVFX:FireAllClients("Skill", center, { skillId = "VoidVortex", action = "Pull", targets = targets })
 		broadcastState()
@@ -1269,7 +1269,7 @@ function RoundManager.Start()
 			p.skillCooldown = cdTurns
 			RoundManager._usedSkillThisTurn = true
 			syncMarbleSkillAttrs(p)
-			RoundManager._lastMessage = string.format("%s ตบมือสลับร่างกับ %s! (Clap Swap!)", p.name, bestTarget.name)
+			RoundManager._lastMessage = string.format("%s ตบมือสลับร่างกับ %s!", p.name, bestTarget.name)
 			MarbleSFX:FireAllClients("Capture", tPos)
 			MarbleVFX:FireAllClients("Skill", tPos, {
 				skillId = "ClapSwap",
@@ -1320,7 +1320,7 @@ function RoundManager.Start()
 				p.skillCooldown = cdTurns
 				RoundManager._usedSkillThisTurn = true
 				syncMarbleSkillAttrs(p)
-				RoundManager._lastMessage = p.name .. " ใช้หยกเบรกสั่งตาย! (Jade Brake!)"
+				RoundManager._lastMessage = p.name .. " ใช้หยกเบรกสั่งตาย!"
 				MarbleSFX:FireAllClients("Clink", marble.Position, 38)
 				MarbleVFX:FireAllClients("Skill", marble.Position, { skillId = "JadeBrake", action = "Brake" })
 				broadcastState()
@@ -1826,7 +1826,7 @@ function RoundManager.Start()
 					p.skillCooldown = cdTurns
 					RoundManager._usedSkillThisTurn = true
 					syncMarbleSkillAttrs(p)
-					RoundManager._lastMessage = p.name .. " อัสนีวาบเดียว! (Thunder Flash!)"
+					RoundManager._lastMessage = p.name .. " อัสนีวาบเดียว!"
 					MarblePhysicsService.LaunchMarble(m, dirVec * baseSpeed, { skillId = "ThunderFlash", powerMult = pMult })
 					MarbleVFX:FireAllClients("Skill", m.Position, {
 						skillId = "ThunderFlash",
@@ -1851,7 +1851,7 @@ function RoundManager.Start()
 					p.skillCooldown = cdTurns
 					RoundManager._usedSkillThisTurn = true
 					syncMarbleSkillAttrs(p)
-					RoundManager._lastMessage = p.name .. " ชาร์จระเบิดสุริยะ! (Solar Nova!)"
+					RoundManager._lastMessage = p.name .. " ชาร์จระเบิดสุริยะ!"
 					MarblePhysicsService.LaunchMarble(m, dirVec * baseSpeed * 1.12, { skillId = "SolarNova", powerMult = pMult })
 					MarbleVFX:FireAllClients("Skill", m.Position, { skillId = "SolarNova", action = "Launch" })
 				elseif (p.skillCooldown or 0) <= 0 and p.armedSkill == "ShadowSplit" then
@@ -1859,7 +1859,7 @@ function RoundManager.Start()
 					p.skillCooldown = cdTurns
 					RoundManager._usedSkillThisTurn = true
 					syncMarbleSkillAttrs(p)
-					RoundManager._lastMessage = p.name .. " แยกร่างเงา! (Shadow Split!)"
+					RoundManager._lastMessage = p.name .. " แยกร่างเงา!"
 					MarblePhysicsService.LaunchMarble(m, dirVec * baseSpeed, { skillId = "ShadowSplit", powerMult = pMult })
 					local leftDir = (CFrame.Angles(0, math.rad(18), 0):VectorToWorldSpace(dirVec)).Unit
 					local rightDir = (CFrame.Angles(0, math.rad(-18), 0):VectorToWorldSpace(dirVec)).Unit
@@ -1871,7 +1871,7 @@ function RoundManager.Start()
 					p.skillCooldown = cdTurns
 					RoundManager._usedSkillThisTurn = true
 					syncMarbleSkillAttrs(p)
-					RoundManager._lastMessage = p.name .. " เด้งยางยืด! (Rubber Ricochet!)"
+					RoundManager._lastMessage = p.name .. " เด้งยางยืด!"
 					MarblePhysicsService.LaunchMarble(m, dirVec * baseSpeed * 1.08, { skillId = "RubberRicochet", powerMult = pMult })
 					MarbleVFX:FireAllClients("Skill", m.Position, { skillId = "RubberRicochet", action = "Launch" })
 				elseif (p.skillCooldown or 0) <= 0 and p.armedSkill == "AeroGyro" then
@@ -1879,7 +1879,7 @@ function RoundManager.Start()
 					p.skillCooldown = cdTurns
 					RoundManager._usedSkillThisTurn = true
 					syncMarbleSkillAttrs(p)
-					RoundManager._lastMessage = p.name .. " ลูกปั่นมุดหลุม! (Aero Gyro!)"
+					RoundManager._lastMessage = p.name .. " ลูกปั่นมุดหลุม!"
 					MarblePhysicsService.LaunchMarble(m, dirVec * baseSpeed, { skillId = "AeroGyro", powerMult = pMult })
 					MarbleVFX:FireAllClients("Skill", m.Position, { skillId = "AeroGyro", action = "Launch" })
 				elseif (p.skillCooldown or 0) <= 0 and p.armedSkill == "CrescentWave" then
@@ -1887,7 +1887,7 @@ function RoundManager.Start()
 					p.skillCooldown = cdTurns
 					RoundManager._usedSkillThisTurn = true
 					syncMarbleSkillAttrs(p)
-					RoundManager._lastMessage = p.name .. " เตรียมคลื่นดาบจันทรา! (Crescent Wave!)"
+					RoundManager._lastMessage = p.name .. " เตรียมคลื่นดาบจันทรา!"
 					MarblePhysicsService.LaunchMarble(m, dirVec * baseSpeed * 1.08, { skillId = "CrescentWave", powerMult = pMult })
 					MarbleVFX:FireAllClients("Skill", m.Position, {
 						skillId = "CrescentWave",

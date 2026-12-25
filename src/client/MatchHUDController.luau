@@ -598,7 +598,7 @@ function MatchHUDController.Init(screenGui: ScreenGui)
 		pTop.Font = Enum.Font.GothamBlack
 		pTop.TextSize = 14
 		pTop.TextColor3 = Color3.new(1, 1, 1)
-		pTop.Text = "SHD"
+		pTop.Text = "ปัด"
 		pTop.Parent = pCircle
 
 		local pBot = Instance.new("TextLabel")
@@ -1091,7 +1091,7 @@ function MatchHUDController.UpdateState(state: any, myKey: string, visible: bool
 			else
 				row.parryCircle.BackgroundColor3 = Color3.fromRGB(18, 52, 68)
 				row.parryStroke.Color = CYAN_READY
-				row.parryTopLbl.Text = "OK"
+				row.parryTopLbl.Text = "ปัด"
 				row.parryBotLbl.Text = "พร้อม"
 				row.parryBotLbl.TextColor3 = CYAN_READY
 			end
