@@ -162,6 +162,15 @@ local function rebuildInventory()
 	end
 
 	local eqIdx = tonumber(_profile.equippedStyle) or 1
+	local petList: { number } = (type(_profile.petMarbles) == "table") and _profile.petMarbles or {}
+	local petSlotMap: { [number]: number } = {}
+	for sIdx, pStyle in ipairs(petList) do
+		if type(pStyle) == "number" then
+			petSlotMap[math.floor(pStyle)] = sIdx
+		end
+	end
+	local petCount = #petList
+
 	for order, meta in GachaConfig.MarblePool do
 		local idx = meta.styleIdx
 		local st = ArenaConfig.MarbleStyles[idx] or ArenaConfig.MarbleStyles[1]
@@ -220,7 +229,8 @@ local function rebuildInventory()
 		lvBadge.TextSize = 10
 		lvBadge.TextXAlignment = Enum.TextXAlignment.Right
 		lvBadge.TextColor3 = owned and Color3.fromRGB(255, 244, 156) or Color3.fromRGB(235, 232, 224)
-		lvBadge.Text = owned and string.format("Lv.%d", lv) or "ล็อก"
+		local petSlot = owned and petSlotMap[idx] or nil
+		lvBadge.Text = owned and (petSlot and string.format("🐾#%d Lv.%d", petSlot, lv) or string.format("Lv.%d", lv)) or "ล็อก"
 		lvBadge.ZIndex = 45
 		lvBadge.Parent = banner
 
@@ -271,8 +281,8 @@ local function rebuildInventory()
 		if owned then
 			local eqBtn = UIKit.MakeToyButton({
 				parent = card,
-				position = UDim2.new(0, 7, 1, -34),
-				size = UDim2.new(0.47, -8, 0, 26),
+				position = UDim2.new(0, 7, 1, -62),
+				size = UDim2.new(0.47, -8, 0, 25),
 				faceColor = equipped and T.ToyGreen or T.ToyBlue,
 				lipColor = equipped and T.ToyGreenLip or T.ToyBlueLip,
 				text = equipped and "ใส่อยู่" or "สวมใส่",
@@ -292,8 +302,8 @@ local function rebuildInventory()
 				local maxBtn = UIKit.MakeToyButton({
 					parent = card,
 					anchorPoint = Vector2.new(1, 0),
-					position = UDim2.new(1, -7, 1, -34),
-					size = UDim2.new(0.53, -8, 0, 26),
+					position = UDim2.new(1, -7, 1, -62),
+					size = UDim2.new(0.53, -8, 0, 25),
 					faceColor = T.ToySlate,
 					lipColor = T.ToySlateLip,
 					text = "MAX",
@@ -309,8 +319,8 @@ local function rebuildInventory()
 				local upBtn = UIKit.MakeToyButton({
 					parent = card,
 					anchorPoint = Vector2.new(1, 0),
-					position = UDim2.new(1, -7, 1, -34),
-					size = UDim2.new(0.53, -8, 0, 26),
+					position = UDim2.new(1, -7, 1, -62),
+					size = UDim2.new(0.53, -8, 0, 25),
 					faceColor = canAfford and T.ToyYellow or T.ToySlate,
 					lipColor = canAfford and T.ToyYellowLip or T.ToySlateLip,
 					textColor = canAfford and T.TextDark or T.TextLight,
@@ -327,6 +337,26 @@ local function rebuildInventory()
 					GachaAction:FireServer("Upgrade", idx)
 				end)
 			end
+
+			-- Dedicated Floating Pet Marble Toggle Button (Max 3 slots!)
+			local isPet = petSlot ~= nil
+			local petFull = (not isPet) and (petCount >= 3)
+			local petBtn = UIKit.MakeToyButton({
+				parent = card,
+				position = UDim2.new(0, 7, 1, -32),
+				size = UDim2.new(1, -14, 0, 24),
+				faceColor = isPet and Color3.fromRGB(48, 198, 244) or (petFull and T.ToySlate or Color3.fromRGB(132, 96, 232)),
+				lipColor = isPet and Color3.fromRGB(24, 134, 184) or (petFull and T.ToySlateLip or Color3.fromRGB(84, 56, 168)),
+				text = isPet and string.format("🐾 โชว์ Pet #%d (กดถอด)", petSlot)
+					or (petFull and string.format("🐾 Pet เต็ม (%d/3)", petCount) or string.format("🐾 ลอยเป็น Pet (%d/3)", petCount)),
+				textSize = 10,
+				radius = 7,
+				lipPx = 3,
+				zIndex = 45,
+			})
+			petBtn.Activated:Connect(function()
+				GachaAction:FireServer("TogglePet", idx)
+			end)
 		else
 			local goBtn = UIKit.MakeToyButton({
 				parent = card,
@@ -1128,7 +1158,7 @@ function GachaUIController.Init(
 	_invGrid = grid
 
 	local gl = Instance.new("UIGridLayout")
-	gl.CellSize = UDim2.fromOffset(164, 124)
+	gl.CellSize = UDim2.fromOffset(164, 150)
 	gl.CellPadding = UDim2.fromOffset(8, 9)
 	gl.SortOrder = Enum.SortOrder.LayoutOrder
 	gl.Parent = grid

@@ -1281,7 +1281,7 @@ local function setCloseSpectateMode(enabled: boolean)
 		hum.JumpPower = 0
 	else
 		if frozenWalkHumanoid and frozenWalkHumanoid.Parent then
-			frozenWalkHumanoid.WalkSpeed = 16
+			frozenWalkHumanoid.WalkSpeed = 22
 			frozenWalkHumanoid.JumpPower = 50
 		end
 		if hum then
@@ -2621,11 +2621,11 @@ RunService.RenderStepped:Connect(function(dt: number)
 
 	-- If player is on the Sala as an Avatar and NOT using close-up spectate cam, hand control to Roblox Custom camera!
 	if (not aliveInMatch) and salaHum and (not closeSpectateMode) then
-		if localPlayer:GetAttribute("PracticeTableActive") == true then
+		if localPlayer:GetAttribute("PracticeTableActive") == true or localPlayer:GetAttribute("TitleScreenActive") == true then
 			return
 		end
 		if frozenWalkHumanoid and frozenWalkHumanoid.Parent then
-			frozenWalkHumanoid.WalkSpeed = 16
+			frozenWalkHumanoid.WalkSpeed = 22
 			frozenWalkHumanoid.JumpPower = 50
 			frozenWalkHumanoid = nil
 		end

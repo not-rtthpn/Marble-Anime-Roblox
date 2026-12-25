@@ -2,6 +2,10 @@
   "name": "ThaiMarble_MVP",
   "tree": {
     "$className": "DataModel",
+    "ReplicatedFirst": {
+      "$className": "ReplicatedFirst",
+      "$path": "src/first"
+    },
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
       "Packages": {

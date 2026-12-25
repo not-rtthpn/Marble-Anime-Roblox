@@ -179,6 +179,18 @@ function GachaService.Init(onEquipCallback: ((Player, number) -> ())?)
 			PlayerDataService.SaveNow(player)
 			local meta = GachaConfig.GetMarbleMeta(styleIdx)
 			GachaService.PushProfile(player, "✓ สวมใส่ " .. meta.thName .. " แล้ว!", Color3.fromRGB(130, 248, 168))
+		elseif action == "TogglePet" then
+			if type(arg) ~= "number" or arg ~= arg then return end
+			local styleIdx = math.floor(arg)
+			local ok, msg = PlayerDataService.TogglePetMarble(player, styleIdx)
+			if ok then
+				PlayerDataService.SaveNow(player)
+			end
+			GachaService.PushProfile(
+				player,
+				msg,
+				ok and Color3.fromRGB(112, 232, 255) or Color3.fromRGB(255, 130, 110)
+			)
 		elseif action == "Upgrade" then
 			if type(arg) ~= "number" or arg ~= arg then return end
 			local styleIdx = math.floor(arg)

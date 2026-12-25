@@ -22,8 +22,8 @@ local AVATAR_GROUP = "LobbyAvatars"
 local PLAZA_X = 0.0
 local PLAZA_Y = 320.0
 local PLAZA_Z = 480.0
-local PLAZA_W = 116.0
-local PLAZA_D = 104.0
+local PLAZA_W = 224.0
+local PLAZA_D = 184.0
 
 LobbyTowerService.PlazaOrigin = Vector3.new(PLAZA_X, PLAZA_Y, PLAZA_Z)
 
@@ -538,20 +538,18 @@ function LobbyTowerService.BuildTower(): Model
 
 	-- Invisible Fall-Prevention Safety Barriers (Main Celestial Plaza + Cloud Bridge + Practice Islet!)
 	-- Main Deck: X[-56..56], Z[-58..34] with opening X[-7..7] on South edge for the Cloud Bridge!
-	makeBarrier(barriersFolder, "Barrier_N", Vector3.new(116, 40, 1.5), CFrame.new(PLAZA_X, PLAZA_Y + 20, PLAZA_Z - 59.0))
-	makeBarrier(barriersFolder, "Barrier_W", Vector3.new(1.5, 40, 96), CFrame.new(PLAZA_X - 57.0, PLAZA_Y + 20, PLAZA_Z - 12.0))
-	makeBarrier(barriersFolder, "Barrier_E", Vector3.new(1.5, 40, 96), CFrame.new(PLAZA_X + 57.0, PLAZA_Y + 20, PLAZA_Z - 12.0))
-	makeBarrier(barriersFolder, "Barrier_SL", Vector3.new(50, 40, 1.5), CFrame.new(PLAZA_X - 32.0, PLAZA_Y + 20, PLAZA_Z + 35.0))
-	makeBarrier(barriersFolder, "Barrier_SR", Vector3.new(50, 40, 1.5), CFrame.new(PLAZA_X + 32.0, PLAZA_Y + 20, PLAZA_Z + 35.0))
-	-- Cloud Bridge Side Rails (Z = +34..+48)
-	makeBarrier(barriersFolder, "Barrier_BridgeW", Vector3.new(1.5, 24, 16), CFrame.new(PLAZA_X - 7.5, PLAZA_Y + 12, PLAZA_Z + 41.0))
-	makeBarrier(barriersFolder, "Barrier_BridgeE", Vector3.new(1.5, 24, 16), CFrame.new(PLAZA_X + 7.5, PLAZA_Y + 12, PLAZA_Z + 41.0))
-	-- Practice Cloud Islet Perimeter (X[-22..22], Z[48..76])
-	makeBarrier(barriersFolder, "Barrier_PracNL", Vector3.new(16, 30, 1.5), CFrame.new(PLAZA_X - 15.0, PLAZA_Y + 15, PLAZA_Z + 48.0))
-	makeBarrier(barriersFolder, "Barrier_PracNR", Vector3.new(16, 30, 1.5), CFrame.new(PLAZA_X + 15.0, PLAZA_Y + 15, PLAZA_Z + 48.0))
-	makeBarrier(barriersFolder, "Barrier_PracS", Vector3.new(46, 30, 1.5), CFrame.new(PLAZA_X, PLAZA_Y + 15, PLAZA_Z + 76.5))
-	makeBarrier(barriersFolder, "Barrier_PracW", Vector3.new(1.5, 30, 30), CFrame.new(PLAZA_X - 22.5, PLAZA_Y + 15, PLAZA_Z + 62.0))
-	makeBarrier(barriersFolder, "Barrier_PracE", Vector3.new(1.5, 30, 30), CFrame.new(PLAZA_X + 22.5, PLAZA_Y + 15, PLAZA_Z + 62.0))
+	makeBarrier(barriersFolder, "Barrier_N", Vector3.new(232, 60, 1.5), CFrame.new(PLAZA_X, PLAZA_Y + 30, PLAZA_Z - 117.0))
+	makeBarrier(barriersFolder, "Barrier_W", Vector3.new(1.5, 60, 190), CFrame.new(PLAZA_X - 113.0, PLAZA_Y + 30, PLAZA_Z - 24.0))
+	makeBarrier(barriersFolder, "Barrier_E", Vector3.new(1.5, 60, 190), CFrame.new(PLAZA_X + 113.0, PLAZA_Y + 30, PLAZA_Z - 24.0))
+	makeBarrier(barriersFolder, "Barrier_SL", Vector3.new(102, 60, 1.5), CFrame.new(PLAZA_X - 62.0, PLAZA_Y + 30, PLAZA_Z + 69.0))
+	makeBarrier(barriersFolder, "Barrier_SR", Vector3.new(102, 60, 1.5), CFrame.new(PLAZA_X + 62.0, PLAZA_Y + 30, PLAZA_Z + 69.0))
+	makeBarrier(barriersFolder, "Barrier_BridgeW", Vector3.new(1.5, 30, 28), CFrame.new(PLAZA_X - 11.5, PLAZA_Y + 15, PLAZA_Z + 81.0))
+	makeBarrier(barriersFolder, "Barrier_BridgeE", Vector3.new(1.5, 30, 28), CFrame.new(PLAZA_X + 11.5, PLAZA_Y + 15, PLAZA_Z + 81.0))
+	makeBarrier(barriersFolder, "Barrier_PracNL", Vector3.new(22, 36, 1.5), CFrame.new(PLAZA_X - 22.0, PLAZA_Y + 18, PLAZA_Z + 94.0))
+	makeBarrier(barriersFolder, "Barrier_PracNR", Vector3.new(22, 36, 1.5), CFrame.new(PLAZA_X + 22.0, PLAZA_Y + 18, PLAZA_Z + 94.0))
+	makeBarrier(barriersFolder, "Barrier_PracS", Vector3.new(66, 36, 1.5), CFrame.new(PLAZA_X, PLAZA_Y + 18, PLAZA_Z + 138.5))
+	makeBarrier(barriersFolder, "Barrier_PracW", Vector3.new(1.5, 36, 46), CFrame.new(PLAZA_X - 32.5, PLAZA_Y + 18, PLAZA_Z + 116.0))
+	makeBarrier(barriersFolder, "Barrier_PracE", Vector3.new(1.5, 36, 46), CFrame.new(PLAZA_X + 32.5, PLAZA_Y + 18, PLAZA_Z + 116.0))
 
 	-- 2. 3 Glowing Step-On Matchmaking Queue Pads on the Lotus Courtyard (NO snooker tables!)
 	buildQueueStation(queuesFolder, {
@@ -568,7 +566,7 @@ function LobbyTowerService.BuildTower(): Model
 		teamMode = false,
 		slotCount = 2,
 		slotLabels = { "ผู้เล่น 1", "ผู้เล่น 2" },
-		center = Vector3.new(PLAZA_X - 24.0, PLAZA_Y, PLAZA_Z + 1.0),
+		center = Vector3.new(PLAZA_X - 48.0, PLAZA_Y, PLAZA_Z + 4.0),
 	})
 
 	buildQueueStation(queuesFolder, {
@@ -585,7 +583,7 @@ function LobbyTowerService.BuildTower(): Model
 		teamMode = false,
 		slotCount = 1,
 		slotLabels = { "เข้าคิวรวม (โหวตแมพ)" },
-		center = Vector3.new(PLAZA_X, PLAZA_Y, PLAZA_Z - 5.5),
+		center = Vector3.new(PLAZA_X, PLAZA_Y, PLAZA_Z - 10.0),
 	})
 
 	buildQueueStation(queuesFolder, {
@@ -603,15 +601,15 @@ function LobbyTowerService.BuildTower(): Model
 		teamMode = true,
 		slotCount = 2,
 		slotLabels = { "ทีม 1", "ทีม 2" },
-		center = Vector3.new(PLAZA_X + 24.0, PLAZA_Y, PLAZA_Z + 1.0),
+		center = Vector3.new(PLAZA_X + 48.0, PLAZA_Y, PLAZA_Z + 4.0),
 	})
 
 	-- 3. 6 Central SpawnLocations on the Royal Lotus Medallion facing North (-Z toward Queue Pads & Celestial Palace!)
-	for i, sx in { -10.0, -6.0, -2.0, 2.0, 6.0, 10.0 } do
+	for i, sx in { -15.0, -9.0, -3.0, 3.0, 9.0, 15.0 } do
 		local sp = Instance.new("SpawnLocation")
 		sp.Name = "Spawn_L" .. i
 		sp.Size = Vector3.new(4, 0.2, 4)
-		sp.CFrame = CFrame.new(PLAZA_X + sx, PLAZA_Y + 0.30, PLAZA_Z + 17.5)
+		sp.CFrame = CFrame.new(PLAZA_X + sx, PLAZA_Y + 0.35, PLAZA_Z + 30.0)
 		sp.Transparency = 1
 		sp.Anchored = true
 		sp.CanCollide = false
@@ -627,23 +625,23 @@ function LobbyTowerService.BuildTower(): Model
 	-- 4. West Wing Pavilion Gallery: 5 Celestial Pearl-Gold Stud Marble & Skill Pedestals (X = -44, Z = 469..503)
 	local PEARL_WHITE = Color3.fromRGB(246, 244, 250)
 	local SKY_ACCENT = Color3.fromRGB(96, 198, 252)
-	makePart(structFolder, "GalleryRunnerGold", Vector3.new(7.0, 0.08, 39.0), CFrame.new(PLAZA_X - 44.0, PLAZA_Y + 0.04, PLAZA_Z + 6.0), THAI_GOLD, false)
-	makePart(structFolder, "GalleryRunnerPearl", Vector3.new(5.4, 0.10, 37.6), CFrame.new(PLAZA_X - 44.0, PLAZA_Y + 0.05, PLAZA_Z + 6.0), SKY_ACCENT, false)
+	makePart(structFolder, "GalleryRunnerGold", Vector3.new(7.0, 0.05, 39.0), CFrame.new(PLAZA_X - 86.0, PLAZA_Y + 0.025, PLAZA_Z + 8.0), THAI_GOLD, false)
+	makePart(structFolder, "GalleryRunnerPearl", Vector3.new(5.4, 0.05, 37.6), CFrame.new(PLAZA_X - 86.0, PLAZA_Y + 0.075, PLAZA_Z + 8.0), SKY_ACCENT, false)
 
 	local skillsByStyle = ArenaConfig.MarbleSkills or {}
 	for idx = 1, 5 do
 		local st = ArenaConfig.MarbleStyles[idx]
 		local sk = skillsByStyle[st.name] or skillsByStyle.CatsEye_Ruby
-		local sx = PLAZA_X - 44.0
-		local sz = PLAZA_Z + 6.0 + (idx - 3) * 7.8
+		local sx = PLAZA_X - 86.0
+		local sz = PLAZA_Z + 8.0 + (idx - 3) * 8.2
 
 		local standModel = Instance.new("Model")
 		standModel.Name = "StyleStand_" .. idx
 		standModel.Parent = standsFolder
 
-		makePart(standModel, "PlinthBase", Vector3.new(3.6, 0.85, 3.6), CFrame.new(sx, PLAZA_Y + 0.425, sz), THAI_GOLD, true)
-		makePart(standModel, "PlinthMid", Vector3.new(2.6, 1.35, 2.6), CFrame.new(sx, PLAZA_Y + 1.525, sz), PEARL_WHITE, true)
-		makePart(standModel, "PlinthAccent", Vector3.new(3.0, 0.35, 3.0), CFrame.new(sx, PLAZA_Y + 2.38, sz), sk.color, true)
+		makePart(standModel, "PlinthBase", Vector3.new(3.6, 0.85, 3.6), CFrame.new(sx, PLAZA_Y + 0.525, sz), THAI_GOLD, true)
+		makePart(standModel, "PlinthMid", Vector3.new(2.6, 1.35, 2.6), CFrame.new(sx, PLAZA_Y + 1.625, sz), PEARL_WHITE, true)
+		makePart(standModel, "PlinthAccent", Vector3.new(3.0, 0.35, 3.0), CFrame.new(sx, PLAZA_Y + 2.475, sz), sk.color, true)
 
 		local orbCenter = Vector3.new(sx, PLAZA_Y + 3.85, sz)
 		standModel:SetAttribute("OrbCenter", orbCenter)
@@ -741,8 +739,8 @@ function LobbyTowerService.BuildTower(): Model
 		local bModel = Instance.new("Model")
 		bModel.Name = name
 		bModel.Parent = boardsFolder
-		makePart(bModel, "PostL", Vector3.new(0.85, 6.8, 0.85), cf * CFrame.new(-3.9, -0.6, 0.2), PEARL_WHITE, true)
-		makePart(bModel, "PostR", Vector3.new(0.85, 6.8, 0.85), cf * CFrame.new(3.9, -0.6, 0.2), PEARL_WHITE, true)
+		makePart(bModel, "PostL", Vector3.new(0.85, 6.2, 0.85), cf * CFrame.new(-3.9, -0.3, 0.2), PEARL_WHITE, true)
+		makePart(bModel, "PostR", Vector3.new(0.85, 6.2, 0.85), cf * CFrame.new(3.9, -0.3, 0.2), PEARL_WHITE, true)
 		makePart(bModel, "Frame", Vector3.new(8.6, 5.4, 0.45), cf * CFrame.new(0, 0.7, 0.15), PEARL_WHITE, true)
 		makePart(bModel, "TopCap", Vector3.new(9.2, 0.50, 0.80), cf * CFrame.new(0, 3.55, 0.15), THAI_GOLD, false)
 
@@ -762,7 +760,7 @@ function LobbyTowerService.BuildTower(): Model
 
 	local leftScreen = buildCelestialBoard(
 		"LiveMatchBoard",
-		CFrame.lookAt(Vector3.new(PLAZA_X - 24.0, PLAZA_Y + 3.4, PLAZA_Z + 28.0), Vector3.new(PLAZA_X, PLAZA_Y + 3.4, PLAZA_Z + 12.0))
+		CFrame.lookAt(Vector3.new(PLAZA_X - 36.0, PLAZA_Y + 3.4, PLAZA_Z + 54.0), Vector3.new(PLAZA_X, PLAZA_Y + 3.4, PLAZA_Z + 22.0))
 	)
 	local matchGui = Instance.new("SurfaceGui")
 	matchGui.Name = "LiveMatchSurface"
@@ -834,7 +832,7 @@ function LobbyTowerService.BuildTower(): Model
 
 	local rightScreen = buildCelestialBoard(
 		"RulesBoard",
-		CFrame.lookAt(Vector3.new(PLAZA_X + 24.0, PLAZA_Y + 3.4, PLAZA_Z + 28.0), Vector3.new(PLAZA_X, PLAZA_Y + 3.4, PLAZA_Z + 12.0))
+		CFrame.lookAt(Vector3.new(PLAZA_X + 36.0, PLAZA_Y + 3.4, PLAZA_Z + 54.0), Vector3.new(PLAZA_X, PLAZA_Y + 3.4, PLAZA_Z + 22.0))
 	)
 	local rulesGui = Instance.new("SurfaceGui")
 	rulesGui.Name = "RulesSurface"
@@ -879,8 +877,8 @@ function LobbyTowerService.BuildTower(): Model
 	local gachaModel = Instance.new("Model")
 	gachaModel.Name = "GachaMachine"
 	gachaModel.Parent = tower
-	local gOrigin = Vector3.new(PLAZA_X + 44.0, PLAZA_Y, PLAZA_Z + 6.0)
-	local gCF = CFrame.lookAt(gOrigin, Vector3.new(PLAZA_X, PLAZA_Y, PLAZA_Z + 6.0))
+	local gOrigin = Vector3.new(PLAZA_X + 86.0, PLAZA_Y, PLAZA_Z + 8.0)
+	local gCF = CFrame.lookAt(gOrigin, Vector3.new(PLAZA_X, PLAZA_Y, PLAZA_Z + 8.0))
 
 	makePart(gachaModel, "StageBase", Vector3.new(9.6, 0.35, 7.6), gCF * CFrame.new(0, 0.175, 0), PEARL_WHITE, true)
 	makePart(gachaModel, "StageGold", Vector3.new(8.8, 0.35, 6.8), gCF * CFrame.new(0, 0.45, 0), THAI_GOLD, true)
@@ -1045,7 +1043,7 @@ function LobbyTowerService.BuildTower(): Model
 	practiceModel.Name = "PracticeTable"
 	practiceModel.Parent = tower
 
-	local ptX, ptFloorY, ptZ = PLAZA_X, PLAZA_Y, PLAZA_Z + 62.0
+	local ptX, ptFloorY, ptZ = PLAZA_X, PLAZA_Y, PLAZA_Z + 116.0
 	local boardW, boardD = 24.0, 16.0
 	local boardTopY = ptFloorY + 3.18
 	local launchPos = Vector3.new(ptX, boardTopY, ptZ - 5.4)
@@ -1058,8 +1056,8 @@ function LobbyTowerService.BuildTower(): Model
 	practiceModel:SetAttribute("HolePos", holePos)
 	practiceModel:SetAttribute("HoleRadius", 1.05)
 
-	makePart(practiceModel, "TableRugGold", Vector3.new(28.4, 0.08, 20.0), CFrame.new(ptX, ptFloorY + 0.04, ptZ), THAI_GOLD, false)
-	makePart(practiceModel, "TableRugSky", Vector3.new(27.2, 0.10, 18.8), CFrame.new(ptX, ptFloorY + 0.05, ptZ), SKY_ACCENT, false)
+	makePart(practiceModel, "TableRugGold", Vector3.new(28.4, 0.05, 20.0), CFrame.new(ptX, ptFloorY + 0.025, ptZ), THAI_GOLD, false)
+	makePart(practiceModel, "TableRugSky", Vector3.new(27.2, 0.05, 18.8), CFrame.new(ptX, ptFloorY + 0.075, ptZ), SKY_ACCENT, false)
 
 	for _, lx in { -11.4, 11.4 } do
 		for _, lz in { -7.4, 7.4 } do
@@ -1251,6 +1249,15 @@ local function nextSpawnCFrame(): (SpawnLocation?, CFrame)
 	return sp, sp.CFrame + Vector3.new(0, 3.2, 0)
 end
 
+local function isInsideLobbyBounds(pos: Vector3): boolean
+	return pos.Y >= PLAZA_Y - 14
+		and pos.Y <= PLAZA_Y + 260
+		and pos.X >= PLAZA_X - 135
+		and pos.X <= PLAZA_X + 135
+		and pos.Z >= PLAZA_Z - 135
+		and pos.Z <= PLAZA_Z + 155
+end
+
 function LobbyTowerService.SpawnInLobby(player: Player)
 	if not player or not player.Parent then return end
 	_shouldBeInLobby[player] = true
@@ -1259,7 +1266,7 @@ function LobbyTowerService.SpawnInLobby(player: Player)
 	local existingHum = existingChar and existingChar:FindFirstChildOfClass("Humanoid")
 	local existingRoot = existingChar and existingChar:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if existingChar and existingHum and existingHum.Health > 0 and existingRoot then
-		if existingRoot.Position.Y >= PLAZA_Y - 2 and math.abs(existingRoot.Position.Z - PLAZA_Z) <= PLAZA_D * 0.5 + 4 and math.abs(existingRoot.Position.X - PLAZA_X) <= PLAZA_W * 0.5 + 4 then
+		if isInsideLobbyBounds(existingRoot.Position) then
 			return
 		end
 		local _, targetCF = nextSpawnCFrame()
@@ -1300,6 +1307,8 @@ function LobbyTowerService.SpawnInLobby(player: Player)
 		local char = player.Character
 		if not char then return end
 		applyAvatarCollision(char)
+		local h = char:FindFirstChildOfClass("Humanoid")
+		if h then h.WalkSpeed = 22 end
 		char:PivotTo(targetCF)
 		pcall(function()
 			player.ReplicationFocus = nil
@@ -1574,7 +1583,7 @@ function LobbyTowerService.Init()
 				for plr, inLobby in _shouldBeInLobby do
 					if inLobby and plr.Parent and plr.Character then
 						local root = plr.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-						if root and (root.Position.Y < PLAZA_Y - 6 or math.abs(root.Position.Z - PLAZA_Z) > PLAZA_D * 0.5 + 8 or math.abs(root.Position.X - PLAZA_X) > PLAZA_W * 0.5 + 8) then
+						if root and not isInsideLobbyBounds(root.Position) then
 							local _, targetCF = nextSpawnCFrame()
 							root.AssemblyLinearVelocity = Vector3.zero
 							plr.Character:PivotTo(targetCF)

@@ -13,6 +13,7 @@ export type Profile = {
 	Coins: number,
 	OwnedMarbles: { [string]: boolean },
 	EquippedStyle: number,
+	PetMarbles: { number },
 	MarbleLevels: { [string]: number },
 	PityEpic: number,
 	PityLegend: number,
@@ -40,6 +41,7 @@ local function makeDefaultProfile(): Profile
 		Coins = GachaConfig.StartCoins,
 		OwnedMarbles = { [starterKey] = true },
 		EquippedStyle = GachaConfig.StarterStyleIdx,
+		PetMarbles = { GachaConfig.StarterStyleIdx },
 		MarbleLevels = { [starterKey] = 1 },
 		PityEpic = 0,
 		PityLegend = 0,
@@ -90,6 +92,41 @@ local function normalizeProfile(raw: any): Profile
 			def.EquippedStyle = eq
 		end
 	end
+	if type(raw.PetMarbles) == "table" then
+		local pets: { number } = {}
+		local seen: { [number]: boolean } = {}
+		for _, v in raw.PetMarbles do
+			if #pets >= 3 then break end
+			if type(v) == "number" then
+				local idx = math.floor(v)
+				if idx >= 1 and idx <= #ArenaConfig.MarbleStyles and def.OwnedMarbles[tostring(idx)] and not seen[idx] then
+					seen[idx] = true
+					table.insert(pets, idx)
+				end
+			end
+		end
+		def.PetMarbles = pets
+	else
+		local pets: { number } = { def.EquippedStyle }
+		local seen: { [number]: boolean } = { [def.EquippedStyle] = true }
+		local rarityRank = { Legendary = 4, Epic = 3, Rare = 2, Common = 1 }
+		local ownedCands: { { idx: number, rank: number } } = {}
+		for _, meta in GachaConfig.MarblePool do
+			if def.OwnedMarbles[tostring(meta.styleIdx)] and not seen[meta.styleIdx] then
+				table.insert(ownedCands, { idx = meta.styleIdx, rank = rarityRank[meta.rarity] or 1 })
+			end
+		end
+		table.sort(ownedCands, function(a, b)
+			if a.rank ~= b.rank then return a.rank > b.rank end
+			return a.idx > b.idx
+		end)
+		for _, c in ownedCands do
+			if #pets >= 3 then break end
+			seen[c.idx] = true
+			table.insert(pets, c.idx)
+		end
+		def.PetMarbles = pets
+	end
 	if type(raw.PityEpic) == "number" and raw.PityEpic >= 0 then
 		def.PityEpic = math.clamp(math.floor(raw.PityEpic), 0, GachaConfig.PityEpic)
 	end
@@ -129,6 +166,7 @@ local function cloneProfileForStore(p: Profile): Profile
 		Coins = p.Coins,
 		OwnedMarbles = owned,
 		EquippedStyle = p.EquippedStyle,
+		PetMarbles = table.clone(p.PetMarbles or {}),
 		MarbleLevels = levels,
 		PityEpic = p.PityEpic,
 		PityLegend = p.PityLegend,
@@ -191,6 +229,11 @@ local function syncPlayerAttributes(player: Player, p: Profile)
 	if player and player.Parent then
 		player:SetAttribute("Coins", p.Coins)
 		player:SetAttribute("EquippedStyle", p.EquippedStyle)
+		local petStrs: { string } = {}
+		for _, idx in (p.PetMarbles or {}) do
+			table.insert(petStrs, tostring(idx))
+		end
+		player:SetAttribute("PetMarbles", table.concat(petStrs, ","))
 		player:SetAttribute("TotalWins", p.Wins)
 		player:SetAttribute("TotalKills", p.Kills)
 	end
@@ -396,6 +439,18 @@ function PlayerDataService.GrantMarble(player: Player, styleIdx: number): boolea
 	if not p.MarbleLevels[k] then
 		p.MarbleLevels[k] = 1
 	end
+	local idx = math.floor(styleIdx)
+	p.PetMarbles = p.PetMarbles or {}
+	if #p.PetMarbles < 3 then
+		local exists = false
+		for _, cur in p.PetMarbles do
+			if cur == idx then exists = true break end
+		end
+		if not exists then
+			table.insert(p.PetMarbles, idx)
+			syncPlayerAttributes(player, p)
+		end
+	end
 	PlayerDataService.MarkDirty(player)
 	return isNew
 end
@@ -417,6 +472,40 @@ function PlayerDataService.SetEquippedStyle(player: Player, styleIdx: number): b
 	p.EquippedStyle = idx
 	PlayerDataService.MarkDirty(player)
 	return true
+end
+
+function PlayerDataService.GetPetMarbles(player: Player): { number }
+	local p = PlayerDataService.GetProfile(player)
+	return table.clone(p.PetMarbles or {})
+end
+
+function PlayerDataService.TogglePetMarble(player: Player, styleIdx: number): (boolean, string, { number })
+	local idx = math.floor(styleIdx)
+	if idx < 1 or idx > #ArenaConfig.MarbleStyles then
+		return false, "ไม่พบลูกแก้วนี้", PlayerDataService.GetPetMarbles(player)
+	end
+	local p = PlayerDataService.GetProfile(player)
+	if not p.OwnedMarbles[tostring(idx)] then
+		return false, "🔒 ยังไม่มีลูกแก้วนี้! ไปสุ่มที่ตู้กาชาก่อน", table.clone(p.PetMarbles or {})
+	end
+	p.PetMarbles = p.PetMarbles or {}
+	for i, cur in ipairs(p.PetMarbles) do
+		if cur == idx then
+			table.remove(p.PetMarbles, i)
+			syncPlayerAttributes(player, p)
+			PlayerDataService.MarkDirty(player)
+			local meta = GachaConfig.GetMarbleMeta(idx)
+			return true, string.format("🐾 ถอด Pet %s ออกแล้ว (%d/3)", meta.thName, #p.PetMarbles), table.clone(p.PetMarbles)
+		end
+	end
+	if #p.PetMarbles >= 3 then
+		return false, "🐾 ใส่ลูกแก้ว Pet ได้สูงสุด 3 ลูก (กดถอดลูกเก่าก่อน)", table.clone(p.PetMarbles)
+	end
+	table.insert(p.PetMarbles, idx)
+	syncPlayerAttributes(player, p)
+	PlayerDataService.MarkDirty(player)
+	local meta = GachaConfig.GetMarbleMeta(idx)
+	return true, string.format("🐾 โชว์ Pet %s แล้ว! (%d/3)", meta.thName, #p.PetMarbles), table.clone(p.PetMarbles)
 end
 
 function PlayerDataService.GetMarbleLevel(player: Player, styleIdx: number): number
@@ -522,6 +611,7 @@ function PlayerDataService.GetSnapshot(player: Player)
 		coins = p.Coins,
 		ownedMarbles = ownedList,
 		equippedStyle = p.EquippedStyle,
+		petMarbles = table.clone(p.PetMarbles or {}),
 		marbleLevels = levelsCopy,
 		pityEpic = p.PityEpic,
 		pityLegend = p.PityLegend,
