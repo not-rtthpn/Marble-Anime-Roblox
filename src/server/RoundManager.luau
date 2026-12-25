@@ -14,6 +14,7 @@ local PortalService = require(script.Parent:WaitForChild("PortalService"))
 local SchoolBallService = require(script.Parent:WaitForChild("SchoolBallService"))
 local LobbyTowerService = require(script.Parent:WaitForChild("LobbyTowerService"))
 local PlayerDataService = require(script.Parent:WaitForChild("PlayerDataService"))
+local AnalyticsTracker = require(script.Parent:WaitForChild("AnalyticsTracker"))
 local GachaService = require(script.Parent:WaitForChild("GachaService"))
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -422,6 +423,7 @@ local function setupParticipants(queueMatch: any?)
 		RoundManager._participantsByKey[key] = p
 		-- Grant participation coin bonus
 		PlayerDataService.AddCoins(plr, GachaConfig.Rewards.Join)
+		AnalyticsTracker.LogStep(plr, 2, "EnterFirstMatch")
 		GachaService.PushProfile(plr, string.format("+%d เหรียญ • เข้าร่วมรอบ!", GachaConfig.Rewards.Join), Color3.fromRGB(255, 224, 96))
 	end
 
@@ -833,6 +835,7 @@ local function handleMarbleHit(m1: BasePart, m2: BasePart)
 			RoundManager._lastMessage = active.name .. " ดีด " .. victim.name .. " แตก!" .. parryFailedTag .. " (+2 แต้ม, ดีดต่อ)"
 			if active.player and not active.isBot then
 				PlayerDataService.RecordKill(active.player)
+				PlayerDataService.IncrementQuest(active.player, "hit_3", 1)
 				PlayerDataService.AddCoins(active.player, GachaConfig.Rewards.Kill)
 				GachaService.PushProfile(active.player, string.format("+%d เหรียญ • ยิงแตก! (Kill)", GachaConfig.Rewards.Kill), Color3.fromRGB(255, 214, 72))
 			end
@@ -866,6 +869,7 @@ local function handleMarbleHit(m1: BasePart, m2: BasePart)
 			RoundManager._extraTurn = true
 			RoundManager._lastMessage = string.format("%s ยิงโดน %s!%s (เหลือ ♥%d, +1 แต้ม, ดีดต่อ)", active.name, victim.name, parryFailedTag, remaining)
 			if active.player and not active.isBot then
+				PlayerDataService.IncrementQuest(active.player, "hit_3", 1)
 				PlayerDataService.AddCoins(active.player, GachaConfig.Rewards.HeartHit)
 				GachaService.PushProfile(active.player, string.format("+%d เหรียญ • ยิงโดนหัวใจ!", GachaConfig.Rewards.HeartHit), Color3.fromRGB(255, 198, 92))
 			end
@@ -1475,6 +1479,7 @@ function RoundManager.Start()
 				local speed = (ArenaConfig.MinLaunchSpeed + clampedPower * (ArenaConfig.MaxLaunchSpeed - ArenaConfig.MinLaunchSpeed)) * speedMult
 				MarblePhysicsService.LaunchMarble(marble, finalDir * speed)
 				MarbleSFX:FireAllClients("Flick", marble.Position, grade)
+				AnalyticsTracker.LogStep(player, 3, "FirstFlick")
 			end
 			broadcastState()
 			return
@@ -1484,6 +1489,7 @@ function RoundManager.Start()
 		local active = RoundManager._activeParticipant
 		if not active or active.isBot or active.player ~= player then return end
 		if RoundManager._pendingFlick ~= nil then return end
+		AnalyticsTracker.LogStep(player, 3, "FirstFlick")
 		RoundManager._pendingFlick = { dir = dir, power = clampedPower, accuracyError = clampedErr }
 	end)
 
@@ -2082,12 +2088,19 @@ function RoundManager.Start()
 
 		RoundManager._phase = "RoundEnd"
 		RoundManager._activeParticipant = nil
+		for _, p in RoundManager._participants do
+			if p.player and not p.isBot and not p.left then
+				AnalyticsTracker.LogStep(p.player, 4, "CompleteFirstMatch")
+				PlayerDataService.IncrementQuest(p.player, "play_2", 1)
+			end
+		end
 		if winner and winner.isTeamWin then
 			for _, p in RoundManager._participants do
 				if p.teamId == winner.teamId then
 					RoundManager._winsByKey[p.key] = (RoundManager._winsByKey[p.key] or 0) + 1
 					if p.player and not p.isBot then
 						PlayerDataService.RecordWin(p.player)
+						PlayerDataService.IncrementQuest(p.player, "win_1", 1)
 						PlayerDataService.AddCoins(p.player, GachaConfig.Rewards.RoundWin)
 						PlayerDataService.SaveNow(p.player)
 						GachaService.PushProfile(p.player, string.format("+%d เหรียญ • ชนะยกทีม (%s)! 🏆", GachaConfig.Rewards.RoundWin, winner.name), Color3.fromRGB(255, 224, 68))
@@ -2098,9 +2111,16 @@ function RoundManager.Start()
 			RoundManager._winsByKey[winner.key] = (RoundManager._winsByKey[winner.key] or 0) + 1
 			if winner.player and not winner.isBot then
 				PlayerDataService.RecordWin(winner.player)
+				PlayerDataService.IncrementQuest(winner.player, "win_1", 1)
 				PlayerDataService.AddCoins(winner.player, GachaConfig.Rewards.RoundWin)
 				PlayerDataService.SaveNow(winner.player)
 				GachaService.PushProfile(winner.player, string.format("+%d เหรียญ • ชนะรอบที่ %d! 🏆", GachaConfig.Rewards.RoundWin, RoundManager._roundNumber), Color3.fromRGB(255, 224, 68))
+			end
+		end
+		for _, p in RoundManager._participants do
+			if p.player and not p.isBot and not p.left then
+				PlayerDataService.SaveNow(p.player)
+				GachaService.PushProfile(p.player)
 			end
 		end
 		RoundManager._winnerName = (winner and winner.name) or "ไม่มีผู้ชนะ"

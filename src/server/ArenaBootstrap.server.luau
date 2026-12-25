@@ -21,6 +21,7 @@ local PortalService = require(script.Parent:WaitForChild("PortalService"))
 local SchoolBallService = require(script.Parent:WaitForChild("SchoolBallService"))
 local LobbyTowerService = require(script.Parent:WaitForChild("LobbyTowerService"))
 local PlayerDataService = require(script.Parent:WaitForChild("PlayerDataService"))
+local LeaderboardService = require(script.Parent:WaitForChild("LeaderboardService"))
 local GachaService = require(script.Parent:WaitForChild("GachaService"))
 local RoundManager = require(script.Parent:WaitForChild("RoundManager"))
 
@@ -32,6 +33,7 @@ for _, plr in Players:GetPlayers() do
 end
 
 PlayerDataService.Init()
+LeaderboardService.Init(LobbyTowerService.UpdateGlobalLeaderboard)
 MarblePhysicsService.Init()
 TempleDogService.Init()
 PortalService.Init()

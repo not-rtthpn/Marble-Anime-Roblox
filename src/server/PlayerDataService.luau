@@ -8,6 +8,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ArenaConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ArenaConfig"))
 local GachaConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GachaConfig"))
+local AnalyticsTracker = require(script.Parent:WaitForChild("AnalyticsTracker"))
+local LeaderboardService = require(script.Parent:WaitForChild("LeaderboardService"))
 
 export type Profile = {
 	Coins: number,
@@ -20,6 +22,9 @@ export type Profile = {
 	Wins: number,
 	Kills: number,
 	RedeemedCodes: { [string]: boolean },
+	DailyQuestDate: string,
+	DailyProgress: { [string]: number },
+	DailyClaimed: { [string]: boolean },
 }
 
 local PlayerDataService = {}
@@ -48,6 +53,9 @@ local function makeDefaultProfile(): Profile
 		Wins = 0,
 		Kills = 0,
 		RedeemedCodes = {},
+		DailyQuestDate = GachaConfig.GetUtcDateString(),
+		DailyProgress = {},
+		DailyClaimed = {},
 	}
 end
 
@@ -146,6 +154,24 @@ local function normalizeProfile(raw: any): Profile
 			end
 		end
 	end
+	local today = GachaConfig.GetUtcDateString()
+	if type(raw.DailyQuestDate) == "string" and raw.DailyQuestDate == today then
+		def.DailyQuestDate = today
+		if type(raw.DailyProgress) == "table" then
+			for k, v in raw.DailyProgress do
+				if type(k) == "string" and type(v) == "number" and v >= 0 and v == v then
+					def.DailyProgress[k] = math.floor(v)
+				end
+			end
+		end
+		if type(raw.DailyClaimed) == "table" then
+			for k, v in raw.DailyClaimed do
+				if type(k) == "string" and v == true then
+					def.DailyClaimed[k] = true
+				end
+			end
+		end
+	end
 	return def
 end
 
@@ -162,6 +188,14 @@ local function cloneProfileForStore(p: Profile): Profile
 	for k, v in p.RedeemedCodes do
 		if v then codes[k] = true end
 	end
+	local dProg = {}
+	for k, v in (p.DailyProgress or {}) do
+		dProg[k] = v
+	end
+	local dClaim = {}
+	for k, v in (p.DailyClaimed or {}) do
+		if v then dClaim[k] = true end
+	end
 	return {
 		Coins = p.Coins,
 		OwnedMarbles = owned,
@@ -173,6 +207,9 @@ local function cloneProfileForStore(p: Profile): Profile
 		Wins = p.Wins,
 		Kills = p.Kills,
 		RedeemedCodes = codes,
+		DailyQuestDate = p.DailyQuestDate or GachaConfig.GetUtcDateString(),
+		DailyProgress = dProg,
+		DailyClaimed = dClaim,
 	}
 end
 
@@ -211,6 +248,22 @@ local function mergeCloudAndSnapshot(oldRaw: any, snap: Profile): Profile
 		for k, v in oldRaw.RedeemedCodes do
 			if type(k) == "string" and v == true then
 				snap.RedeemedCodes[string.upper(k)] = true
+			end
+		end
+	end
+	if type(oldRaw.DailyQuestDate) == "string" and oldRaw.DailyQuestDate == snap.DailyQuestDate then
+		if type(oldRaw.DailyProgress) == "table" then
+			for k, v in oldRaw.DailyProgress do
+				if type(k) == "string" and type(v) == "number" and v >= 0 and v == v then
+					snap.DailyProgress[k] = math.max(snap.DailyProgress[k] or 0, math.floor(v))
+				end
+			end
+		end
+		if type(oldRaw.DailyClaimed) == "table" then
+			for k, v in oldRaw.DailyClaimed do
+				if type(k) == "string" and v == true then
+					snap.DailyClaimed[k] = true
+				end
 			end
 		end
 	end
@@ -292,6 +345,7 @@ function PlayerDataService.Load(player: Player): Profile
 	PlayerDataService._dirty[player] = false
 	PlayerDataService._loading[player] = nil
 	syncPlayerAttributes(player, profile)
+	AnalyticsTracker.LogStep(player, 1, "JoinGame")
 	return profile
 end
 
@@ -542,12 +596,63 @@ function PlayerDataService.RecordWin(player: Player)
 	local p = PlayerDataService.GetProfile(player)
 	p.Wins += 1
 	PlayerDataService.MarkDirty(player)
+	LeaderboardService.ReportStats(player, p.Wins, p.Kills)
 end
 
 function PlayerDataService.RecordKill(player: Player)
 	local p = PlayerDataService.GetProfile(player)
 	p.Kills += 1
 	PlayerDataService.MarkDirty(player)
+	LeaderboardService.ReportStats(player, p.Wins, p.Kills)
+end
+
+local function ensureDailyQuestDate(p: Profile): boolean
+	local today = GachaConfig.GetUtcDateString()
+	if p.DailyQuestDate ~= today then
+		p.DailyQuestDate = today
+		p.DailyProgress = {}
+		p.DailyClaimed = {}
+		return true
+	end
+	p.DailyProgress = p.DailyProgress or {}
+	p.DailyClaimed = p.DailyClaimed or {}
+	return false
+end
+
+function PlayerDataService.IncrementQuest(player: Player, questId: string, amount: number?)
+	if not player or not player.Parent then return end
+	local q = GachaConfig.GetDailyQuest(questId)
+	if not q then return end
+	local p = PlayerDataService.GetProfile(player)
+	ensureDailyQuestDate(p)
+	local cur = p.DailyProgress[questId] or 0
+	if cur >= q.target then return end
+	local delta = math.max(1, math.floor(tonumber(amount) or 1))
+	p.DailyProgress[questId] = math.min(q.target, cur + delta)
+	PlayerDataService.MarkDirty(player)
+end
+
+function PlayerDataService.ClaimDailyQuest(player: Player, questId: string): (boolean, string, number)
+	local q = GachaConfig.GetDailyQuest(questId)
+	if not q then
+		return false, "ไม่พบภารกิจนี้", 0
+	end
+	local p = PlayerDataService.GetProfile(player)
+	if ensureDailyQuestDate(p) then
+		PlayerDataService.MarkDirty(player)
+		return false, "ภารกิจรีเซ็ตวันใหม่แล้ว", 0
+	end
+	if p.DailyClaimed[questId] then
+		return false, "รับรางวัลภารกิจนี้ไปแล้ว", 0
+	end
+	local cur = p.DailyProgress[questId] or 0
+	if cur < q.target then
+		return false, string.format("ยังไม่ครบเงื่อนไข (%d/%d)", cur, q.target), 0
+	end
+	p.DailyClaimed[questId] = true
+	p.Coins += q.rewardCoins
+	PlayerDataService.MarkDirty(player)
+	return true, string.format("รับรางวัล %s สำเร็จ! +%d เหรียญ", q.title, q.rewardCoins), q.rewardCoins
 end
 
 function PlayerDataService.TryRedeemCode(player: Player, rawCode: string): (boolean, string, number)
@@ -606,6 +711,18 @@ function PlayerDataService.GetSnapshot(player: Player)
 			levelsCopy[tostring(math.floor(idx))] = lv
 		end
 	end
+	local resetHappened = ensureDailyQuestDate(p)
+	if resetHappened then
+		PlayerDataService.MarkDirty(player)
+	end
+	local dProg = {}
+	for k, v in p.DailyProgress do
+		dProg[k] = v
+	end
+	local dClaim = {}
+	for k, v in p.DailyClaimed do
+		if v then dClaim[k] = true end
+	end
 	local isFallback = (PlayerDataService._useMemoryFallback or not PlayerDataService._store)
 	return {
 		coins = p.Coins,
@@ -620,6 +737,9 @@ function PlayerDataService.GetSnapshot(player: Player)
 		memoryFallback = isFallback,
 		saveMode = isFallback and "StudioFallback" or "Cloud",
 		lastSavedAt = PlayerDataService._lastSavedAt[player] or 0,
+		dailyQuestDate = p.DailyQuestDate,
+		dailyProgress = dProg,
+		dailyClaimed = dClaim,
 	}
 end
 

@@ -159,4 +159,23 @@ function GachaConfig.GetPoolByRarity(rarityId: string)
 	return list
 end
 
+GachaConfig.DailyQuests = {
+	{ id = "play_2", title = "เล่นครบ 2 รอบ", desc = "แข่งจบแมตช์ครบ 2 รอบ (นับโหมดบอทด้วย)", target = 2, rewardCoins = 100 },
+	{ id = "hit_3", title = "ยิงโดน/แตก 3 ครั้ง", desc = "เป็นอียิงโดนหัวใจหรือยิงคู่แข่งแตก 3 ครั้ง", target = 3, rewardCoins = 120 },
+	{ id = "win_1", title = "ชนะ 1 รอบ", desc = "เป็นผู้รอดชีวิตคนสุดท้ายหรือชนะยกทีม 1 รอบ", target = 1, rewardCoins = 150 },
+}
+
+function GachaConfig.GetDailyQuest(questId: string)
+	for _, q in GachaConfig.DailyQuests do
+		if q.id == questId then
+			return q
+		end
+	end
+	return nil
+end
+
+function GachaConfig.GetUtcDateString(): string
+	return os.date("!%Y-%m-%d") :: string
+end
+
 return GachaConfig

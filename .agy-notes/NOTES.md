@@ -135,7 +135,14 @@
   - `PracticeTableClient.client.luau`: ใส่ `DeviceSafeInsets` + `AttachResponsiveScale`, แทน emoji `⚡` ด้วย `PWR`, และเปลี่ยนคีย์มุมสูง `[C] → [V]` ให้ตรงแมตช์จริง
   - **Verify Playtest (0 Lua runtime error):** `TitleScreen` `ContentScale=1.000`, `GraphicsToggleHUD` `Scale=1.000` (ซ่อนจริงตอน `PracticeTableActive=true`), `ClickOutsideClose=true`, `ArcVis=false`, `PopPos={0,256},{0,64}`, Mobile `667×375` ช่องว่าง `TopTurnBar↔GraphicsModeBtn = 118.8px`, แคปภาพ Title/Lobby/Match สะอาดเข้าชุด Classic Stud Toy ครบ
   - **Save:** TeamCreate **v105** (`save_place`) — *รอ Publish:* กด `Alt+P` ใน Roblox Studio เพื่อปล่อยขึ้น Public
+- [x] **Analytics 5-Step Funnel + Global Leaderboard + Daily Quests (2026-12-26, Studio TeamCreate v109):**
+  - `AnalyticsTracker.luau`: Wrapper `AnalyticsService:LogOnboardingFunnelStepEvent` 5 จุด (1 JoinGame, 2 EnterFirstMatch, 3 FirstFlick, 4 CompleteFirstMatch, 5 FirstGachaRoll) กันซ้ำ per-session + `pcall`
+  - `GachaConfig.luau` / `PlayerDataService.luau` / `GachaService.luau` / `RoundManager.luau`: **Daily Quests 3 ภารกิจ/วัน (UTC)** (`play_2` +100, `hit_3` +120, `win_1` +150), merge/reset ข้ามวันใน DataStore, handler `ClaimQuest`, นับทั้งโหมดคนและบอท
+  - `LeaderboardService.luau` + `ArenaBootstrap.server.luau`: `OrderedDataStore` (`ThaiMarble_LB_Wins_v1`, `ThaiMarble_LB_Kills_v1`) รีเฟรชทุก 60s + fallback รายชื่อในเซิร์ฟเวอร์ + รายงานค่าเฉพาะเมื่อ `RecordWin`/`RecordKill` เปลี่ยน
+  - `LobbyTowerService.luau`: ป้าย `GlobalLeaderboardBoard` บนลานฝั่งตะวันออก `(PLAZA_X+66, PLAZA_Y+4.1, PLAZA_Z+32)` หันหน้าเข้า Spawn — ขยายเสา/กรอบ (`±6.15`, `Frame=12.6`, `TopCap=13.4`) กันขอบบังตัวหนังสือและเปิดมุมมอง `2v2 โรงเรียน` + `GachaMachine` โล่ง 100%
+  - `GachaUIController.luau`: ปุ่ม `ภารกิจ` บน `GachaTopBar` (`406px`, mobile `667×375` ขวาสุด `254.7px`) + แท็บที่ 3 `Quests` (`QuestsView`, 3 การ์ด Style A + จุดเขียวเมื่อมีรางวัลรับได้, ไร้ emoji)
+  - **Verify Playtest (v108→v109, 0 game Lua error):** พบ+แก้บั๊ก `GachaConfig` ตอนวาง `DailyQuests` โดน `return GachaConfig` บรรทัด 117 ใน `GetRarityInfo` และแก้ขอบเสา/มุมมองป้าย Leaderboard; ข้อมูลสด `OrderedDataStore` ขึ้น `#1 HAN4 — 4 ชนะ` / `#1 HAN4 — 6 แตก`, `TextFits=true` ครบ 6 ป้าย, `gapL=gapR=0.025`, `STEP1=true`, `CLAIM_LOW`/`CLAIM_BAD` กันถูกต้อง, `QuestsModal` 3 การ์ด + `GachaTopBar` (`คลัง 14/14`, `2630`) คมชัดไร้ซ้อนทับ
+  - **Save:** TeamCreate **v109** (`save_place`) — *รอ Publish:* กด `Alt+P` ใน Roblox Studio เพื่อปล่อยขึ้น Public
 - [ ] (ต้องกดเองถ้าต้องการเปิดให้เด็ก `<16` เล่น + ปรับหน้าร้าน) Creator Hub: กรอกประเภท, คำอธิบาย+Redeem Codes (รวม `BETATESTER`) จาก `docs/PUBLIC_TEST_LAUNCH_KIT.md`, ตั้ง Server Max Players = `8–12`, และกรอก Maturity Questionnaire ฉบับเต็ม
 - [ ] (ต้องใช้คนจริง) เทสต์หลายคนจริง `2–6` คน (Team Test กับ `chamontelascoop`) + ดูภาพจริงบน Mobile Emulator / มือถือจริง (iPhone SE)
-- [ ] (หมายเหตุเล็กน้อย) สังเกตจาก `Match_Desktop_1`: `CurvedPowerArc` ยังแสดงอยู่ช่วง `WaitMarblesStop` — ค่อยเช็กทีหลังว่าเป็นพฤติกรรมตั้งใจหรือควรซ่อนช่วงรอหยุด
 - [ ] (หมายเหตุ) `ThaiMarble_PlayerData_v1` ของบัญชี Studio ยังมีข้อมูล 14/14 ลูกแก้วที่เซฟไว้ก่อน v84 (ผู้เล่นใหม่จริงจะได้เริ่มต้น `300` เหรียญ + 1 ลูก)

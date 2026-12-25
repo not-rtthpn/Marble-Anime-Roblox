@@ -31,7 +31,7 @@ local _profile: any = {
 }
 local _onProfileChanged: ((any) -> ())? = nil
 local _isSpinning = false
-local _activeTab: string? = nil -- "Gacha" | "Inventory" | nil
+local _activeTab: string? = nil -- "Gacha" | "Inventory" | "Quests" | nil
 local _playTickSfx: (() -> ())? = nil
 local _playWinSfx: ((string) -> ())? = nil
 
@@ -45,8 +45,13 @@ local _modalTitle: TextLabel? = nil
 local _modalCoinLbl: TextLabel? = nil
 local _gachaView: Frame? = nil
 local _invView: Frame? = nil
+local _questsView: Frame? = nil
+local _questsHolder: Frame? = nil
+local _questReadyDot: Frame? = nil
+local _tabQuestDot: Frame? = nil
 local _tabGachaCtrl: { setColors: (Color3, Color3?) -> () }? = nil
 local _tabInvCtrl: { setColors: (Color3, Color3?) -> () }? = nil
+local _tabQuestsCtrl: { setColors: (Color3, Color3?) -> () }? = nil
 local _pityEpicFill: Frame? = nil
 local _pityEpicLbl: TextLabel? = nil
 local _pityLegendFill: Frame? = nil
@@ -379,6 +384,161 @@ local function rebuildInventory()
 	end
 end
 
+local function hasClaimableQuest(): boolean
+	local prog = _profile.dailyProgress or {}
+	local claimed = _profile.dailyClaimed or {}
+	for _, q in (GachaConfig.DailyQuests or {}) do
+		local cur = tonumber(prog[q.id]) or 0
+		if cur >= q.target and not claimed[q.id] then
+			return true
+		end
+	end
+	return false
+end
+
+local function rebuildQuests()
+	if not _questsHolder then return end
+	for _, ch in _questsHolder:GetChildren() do
+		if ch:IsA("Frame") then ch:Destroy() end
+	end
+	local prog = _profile.dailyProgress or {}
+	local claimed = _profile.dailyClaimed or {}
+	for order, q in (GachaConfig.DailyQuests or {}) do
+		local cur = math.min(q.target, math.floor(tonumber(prog[q.id]) or 0))
+		local isDone = (cur >= q.target)
+		local isClaimed = (claimed[q.id] == true)
+		local cardBg = isClaimed and Color3.fromRGB(36, 40, 48) or (isDone and Color3.fromRGB(28, 56, 42) or T.SurfaceWarm)
+		local cardLip = isClaimed and Color3.fromRGB(20, 24, 30) or (isDone and Color3.fromRGB(16, 34, 24) or T.SurfaceInset)
+
+		local card = Instance.new("Frame")
+		card.Name = "Quest_" .. q.id
+		card.LayoutOrder = order
+		card.Size = UDim2.new(1, 0, 0, 74)
+		card.ZIndex = 43
+		card.Parent = _questsHolder
+		UIKit.StyleToyPanel(card, cardBg, 10, 2.2, cardLip)
+
+		local iconWrap = Instance.new("Frame")
+		iconWrap.AnchorPoint = Vector2.new(0, 0.5)
+		iconWrap.Position = UDim2.new(0, 12, 0.5, -1)
+		iconWrap.Size = UDim2.fromOffset(42, 42)
+		iconWrap.BackgroundColor3 = isClaimed and T.ToySlate or (isDone and T.ToyGreen or T.ToyPurple)
+		iconWrap.BorderSizePixel = 0
+		iconWrap.ZIndex = 44
+		iconWrap.Parent = card
+		UIKit.Corner(iconWrap, 9)
+		UIKit.Stroke(iconWrap, T.Outline, 2)
+		local qIcon = UIKit.MakeIcon(isClaimed and "check" or "star", 24, T.TextLight, iconWrap, 45)
+		qIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+		qIcon.Position = UDim2.fromScale(0.5, 0.5)
+
+		local titleL = Instance.new("TextLabel")
+		titleL.Position = UDim2.fromOffset(64, 8)
+		titleL.Size = UDim2.new(1, -210, 0, 20)
+		titleL.BackgroundTransparency = 1
+		titleL.Font = Enum.Font.GothamBlack
+		titleL.TextSize = 14
+		titleL.TextXAlignment = Enum.TextXAlignment.Left
+		titleL.TextColor3 = T.TextLight
+		titleL.Text = q.title
+		titleL.ZIndex = 44
+		titleL.Parent = card
+
+		local descL = Instance.new("TextLabel")
+		descL.Position = UDim2.fromOffset(64, 27)
+		descL.Size = UDim2.new(1, -210, 0, 16)
+		descL.BackgroundTransparency = 1
+		descL.Font = Enum.Font.GothamBold
+		descL.TextSize = 11
+		descL.TextXAlignment = Enum.TextXAlignment.Left
+		descL.TextTruncate = Enum.TextTruncate.AtEnd
+		descL.TextColor3 = T.TextMuted
+		descL.Text = q.desc
+		descL.ZIndex = 44
+		descL.Parent = card
+
+		local barBg = Instance.new("Frame")
+		barBg.Position = UDim2.fromOffset(64, 48)
+		barBg.Size = UDim2.new(1, -216, 0, 16)
+		barBg.BackgroundColor3 = T.SurfaceInset
+		barBg.BorderSizePixel = 0
+		barBg.ClipsDescendants = true
+		barBg.ZIndex = 44
+		barBg.Parent = card
+		UIKit.Corner(barBg, 6)
+		UIKit.Stroke(barBg, T.Outline, 1.6)
+
+		local barFill = Instance.new("Frame")
+		barFill.Size = UDim2.fromScale(math.clamp(cur / math.max(1, q.target), 0, 1), 1)
+		barFill.BackgroundColor3 = isClaimed and T.ToySlate or (isDone and T.ToyGreen or T.ToyYellow)
+		barFill.BorderSizePixel = 0
+		barFill.ZIndex = 45
+		barFill.Parent = barBg
+		UIKit.Corner(barFill, 5)
+
+		local barLbl = Instance.new("TextLabel")
+		barLbl.Size = UDim2.fromScale(1, 1)
+		barLbl.BackgroundTransparency = 1
+		barLbl.Font = Enum.Font.GothamBlack
+		barLbl.TextSize = 10
+		barLbl.TextColor3 = T.TextLight
+		barLbl.TextStrokeColor3 = T.Outline
+		barLbl.TextStrokeTransparency = 0.3
+		barLbl.Text = string.format("%d / %d", cur, q.target)
+		barLbl.ZIndex = 46
+		barLbl.Parent = barBg
+
+		local rewardPill = Instance.new("Frame")
+		rewardPill.AnchorPoint = Vector2.new(1, 0)
+		rewardPill.Position = UDim2.new(1, -12, 0, 8)
+		rewardPill.Size = UDim2.fromOffset(118, 22)
+		rewardPill.BackgroundColor3 = T.ToyYellow
+		rewardPill.BorderSizePixel = 0
+		rewardPill.ZIndex = 44
+		rewardPill.Parent = card
+		UIKit.Corner(rewardPill, 6)
+		UIKit.Stroke(rewardPill, T.Outline, 1.6)
+		local rcIcon = UIKit.MakeIcon("coin", 14, T.ToyYellow, rewardPill, 45)
+		rcIcon.AnchorPoint = Vector2.new(0, 0.5)
+		rcIcon.Position = UDim2.new(0, 6, 0.5, 0)
+		local rcLbl = Instance.new("TextLabel")
+		rcLbl.Position = UDim2.fromOffset(24, 0)
+		rcLbl.Size = UDim2.new(1, -28, 1, 0)
+		rcLbl.BackgroundTransparency = 1
+		rcLbl.Font = Enum.Font.GothamBlack
+		rcLbl.TextSize = 11
+		rcLbl.TextXAlignment = Enum.TextXAlignment.Left
+		rcLbl.TextColor3 = T.TextDark
+		rcLbl.Text = string.format("+%d เหรียญ", q.rewardCoins)
+		rcLbl.ZIndex = 45
+		rcLbl.Parent = rewardPill
+
+		local btnText = isClaimed and "รับแล้ว" or (isDone and "รับรางวัล" or "กำลังทำ")
+		local btnFace = isClaimed and T.ToySlate or (isDone and T.ToyGreen or T.SurfaceTray)
+		local btnLip = isClaimed and T.ToySlateLip or (isDone and T.ToyGreenLip or T.SurfaceInset)
+		local qBtn = UIKit.MakeToyButton({
+			name = "ClaimBtn_" .. q.id,
+			parent = card,
+			anchorPoint = Vector2.new(1, 1),
+			position = UDim2.new(1, -12, 1, -10),
+			size = UDim2.fromOffset(118, 28),
+			faceColor = btnFace,
+			lipColor = btnLip,
+			textColor = T.TextLight,
+			text = btnText,
+			textSize = 12,
+			radius = 7,
+			lipPx = 3,
+			zIndex = 44,
+		})
+		if isDone and not isClaimed then
+			qBtn.Activated:Connect(function()
+				GachaAction:FireServer("ClaimQuest", q.id)
+			end)
+		end
+	end
+end
+
 local function refreshProfileUI()
 	local coins = tonumber(_profile.coins) or 0
 	if _coinLabel then
@@ -432,7 +592,12 @@ local function refreshProfileUI()
 	end
 	if _activeTab == "Inventory" then
 		rebuildInventory()
+	elseif _activeTab == "Quests" then
+		rebuildQuests()
 	end
+	local ready = hasClaimableQuest()
+	if _questReadyDot then _questReadyDot.Visible = ready end
+	if _tabQuestDot then _tabQuestDot.Visible = ready end
 	if _onProfileChanged then
 		_onProfileChanged(_profile)
 	end
@@ -627,7 +792,13 @@ end
 
 function GachaUIController.OpenModal(tab: string)
 	if not _modalOverlay then return end
-	_activeTab = (tab == "Inventory") and "Inventory" or "Gacha"
+	if tab == "Inventory" then
+		_activeTab = "Inventory"
+	elseif tab == "Quests" then
+		_activeTab = "Quests"
+	else
+		_activeTab = "Gacha"
+	end
 	local wasHidden = not _modalOverlay.Visible
 	_modalOverlay.Visible = true
 	if wasHidden and _panelFrame then
@@ -635,8 +806,15 @@ function GachaUIController.OpenModal(tab: string)
 	end
 	if _gachaView then _gachaView.Visible = (_activeTab == "Gacha") end
 	if _invView then _invView.Visible = (_activeTab == "Inventory") end
+	if _questsView then _questsView.Visible = (_activeTab == "Quests") end
 	if _modalTitle then
-		_modalTitle.Text = (_activeTab == "Gacha") and "ตู้สุ่มลูกแก้ว" or "คลังลูกแก้ว & อัปเกรด"
+		if _activeTab == "Gacha" then
+			_modalTitle.Text = "ตู้สุ่มลูกแก้ว"
+		elseif _activeTab == "Inventory" then
+			_modalTitle.Text = "คลังลูกแก้ว & อัปเกรด"
+		else
+			_modalTitle.Text = "ภารกิจประจำวัน"
+		end
 	end
 	if _tabGachaCtrl then
 		if _activeTab == "Gacha" then
@@ -652,8 +830,18 @@ function GachaUIController.OpenModal(tab: string)
 			_tabInvCtrl.setColors(T.SurfaceWarm, T.SurfaceInset)
 		end
 	end
+	if _tabQuestsCtrl then
+		if _activeTab == "Quests" then
+			local pLip = T.ToyPurpleLip or UIKit.Darken(T.ToyPurple, 0.35)
+			_tabQuestsCtrl.setColors(T.ToyPurple, pLip)
+		else
+			_tabQuestsCtrl.setColors(T.SurfaceWarm, T.SurfaceInset)
+		end
+	end
 	if _activeTab == "Inventory" then
 		rebuildInventory()
+	elseif _activeTab == "Quests" then
+		rebuildQuests()
 	end
 	refreshProfileUI()
 	if _profile.memoryFallback and not _warnedApiOff then
@@ -702,7 +890,7 @@ function GachaUIController.Init(
 	local topBar = Instance.new("Frame")
 	topBar.Name = "GachaTopBar"
 	topBar.Position = UDim2.new(0, 14, 0, 64)
-	topBar.Size = UDim2.fromOffset(312, 36)
+	topBar.Size = UDim2.fromOffset(406, 36)
 	topBar.BackgroundTransparency = 1
 	topBar.Parent = screenGui
 	_topBar = topBar
@@ -773,6 +961,37 @@ function GachaUIController.Init(
 	_bagLbl = bagContent and bagContent:FindFirstChild("Label") :: TextLabel?
 	bagBtn.Activated:Connect(function()
 		GachaUIController.OpenModal("Inventory")
+	end)
+
+	local questBtn = UIKit.MakeToyButton({
+		name = "OpenQuestsButton",
+		parent = topBar,
+		size = UDim2.fromOffset(86, 34),
+		faceColor = T.ToyPurple,
+		lipColor = T.ToyPurpleLip or UIKit.Darken(T.ToyPurple, 0.35),
+		text = "ภารกิจ",
+		textSize = 12,
+		icon = "star",
+		iconSize = 17,
+		radius = 10,
+		lipPx = 4,
+		zIndex = 10,
+	})
+	local qDot = Instance.new("Frame")
+	qDot.Name = "QuestReadyDot"
+	qDot.AnchorPoint = Vector2.new(1, 0)
+	qDot.Position = UDim2.new(1, -2, 0, -2)
+	qDot.Size = UDim2.fromOffset(11, 11)
+	qDot.BackgroundColor3 = T.ToyGreen
+	qDot.BorderSizePixel = 0
+	qDot.Visible = false
+	qDot.ZIndex = 14
+	qDot.Parent = questBtn
+	UIKit.Corner(qDot, 99)
+	UIKit.Stroke(qDot, T.Outline, 1.8)
+	_questReadyDot = qDot
+	questBtn.Activated:Connect(function()
+		GachaUIController.OpenModal("Quests")
 	end)
 
 	local toast = Instance.new("Frame")
@@ -916,14 +1135,14 @@ function GachaUIController.Init(
 	local tabG, tabGCtrl = UIKit.MakeToyButton({
 		parent = panel,
 		position = UDim2.fromOffset(18, 58),
-		size = UDim2.fromOffset(142, 30),
+		size = UDim2.fromOffset(118, 30),
 		faceColor = T.ToyYellow,
 		lipColor = T.ToyYellowLip,
 		textColor = T.TextLight,
 		text = "สุ่มลูกแก้ว",
-		textSize = 12,
+		textSize = 11,
 		icon = "spin",
-		iconSize = 16,
+		iconSize = 15,
 		radius = 4,
 		lipPx = 3,
 		zIndex = 43,
@@ -935,15 +1154,15 @@ function GachaUIController.Init(
 
 	local tabI, tabICtrl = UIKit.MakeToyButton({
 		parent = panel,
-		position = UDim2.fromOffset(168, 58),
-		size = UDim2.fromOffset(156, 30),
+		position = UDim2.fromOffset(142, 58),
+		size = UDim2.fromOffset(126, 30),
 		faceColor = T.SurfaceWarm,
 		lipColor = T.SurfaceInset,
 		textColor = T.TextLight,
 		text = "คลัง & อัปเกรด",
-		textSize = 12,
+		textSize = 11,
 		icon = "bag",
-		iconSize = 16,
+		iconSize = 15,
 		radius = 4,
 		lipPx = 3,
 		zIndex = 43,
@@ -953,11 +1172,45 @@ function GachaUIController.Init(
 	end)
 	_tabInvCtrl = tabICtrl
 
+	local tabQ, tabQCtrl = UIKit.MakeToyButton({
+		name = "TabQuestsButton",
+		parent = panel,
+		position = UDim2.fromOffset(274, 58),
+		size = UDim2.fromOffset(102, 30),
+		faceColor = T.SurfaceWarm,
+		lipColor = T.SurfaceInset,
+		textColor = T.TextLight,
+		text = "ภารกิจ",
+		textSize = 11,
+		icon = "star",
+		iconSize = 15,
+		radius = 4,
+		lipPx = 3,
+		zIndex = 43,
+	})
+	local tqDot = Instance.new("Frame")
+	tqDot.Name = "TabQuestDot"
+	tqDot.AnchorPoint = Vector2.new(1, 0)
+	tqDot.Position = UDim2.new(1, -2, 0, -2)
+	tqDot.Size = UDim2.fromOffset(10, 10)
+	tqDot.BackgroundColor3 = T.ToyGreen
+	tqDot.BorderSizePixel = 0
+	tqDot.Visible = false
+	tqDot.ZIndex = 46
+	tqDot.Parent = tabQ
+	UIKit.Corner(tqDot, 99)
+	UIKit.Stroke(tqDot, T.Outline, 1.6)
+	_tabQuestDot = tqDot
+	tabQ.Activated:Connect(function()
+		if not _isSpinning then GachaUIController.OpenModal("Quests") end
+	end)
+	_tabQuestsCtrl = tabQCtrl
+
 	local saveBadge = Instance.new("Frame")
 	saveBadge.Name = "SaveStatusBadge"
 	saveBadge.AnchorPoint = Vector2.new(1, 0)
 	saveBadge.Position = UDim2.new(1, -18, 0, 61)
-	saveBadge.Size = UDim2.fromOffset(186, 24)
+	saveBadge.Size = UDim2.fromOffset(152, 24)
 	saveBadge.BackgroundColor3 = T.ToyYellow
 	saveBadge.BorderSizePixel = 0
 	saveBadge.ZIndex = 43
@@ -971,7 +1224,7 @@ function GachaUIController.Init(
 	saveBadgeLbl.Position = UDim2.fromOffset(5, 0)
 	saveBadgeLbl.BackgroundTransparency = 1
 	saveBadgeLbl.Font = Enum.Font.GothamBlack
-	saveBadgeLbl.TextSize = 10
+	saveBadgeLbl.TextSize = 9
 	saveBadgeLbl.TextColor3 = T.TextDark
 	saveBadgeLbl.Text = "Studio Local • เปิด API Access"
 	saveBadgeLbl.ZIndex = 44
@@ -1220,6 +1473,42 @@ function GachaUIController.Init(
 			codeBox.Text = ""
 		end
 	end)
+
+	local qView = Instance.new("Frame")
+	qView.Name = "QuestsView"
+	qView.Position = UDim2.fromOffset(18, 96)
+	qView.Size = UDim2.new(1, -36, 1, -110)
+	qView.BackgroundTransparency = 1
+	qView.Visible = false
+	qView.ZIndex = 42
+	qView.Parent = panel
+	_questsView = qView
+
+	local qSub = Instance.new("TextLabel")
+	qSub.Size = UDim2.new(1, 0, 0, 22)
+	qSub.BackgroundTransparency = 1
+	qSub.Font = Enum.Font.GothamBlack
+	qSub.TextSize = 11
+	qSub.TextXAlignment = Enum.TextXAlignment.Left
+	qSub.TextColor3 = T.TextMuted
+	qSub.Text = "รีเซ็ตทุกวันเวลา 00:00 UTC (07:00 ไทย) • นับทั้งโหมดผู้เล่นและบอท"
+	qSub.ZIndex = 42
+	qSub.Parent = qView
+
+	local qHolder = Instance.new("Frame")
+	qHolder.Name = "QuestsList"
+	qHolder.Position = UDim2.fromOffset(0, 28)
+	qHolder.Size = UDim2.new(1, 0, 1, -28)
+	qHolder.BackgroundTransparency = 1
+	qHolder.ZIndex = 42
+	qHolder.Parent = qView
+	_questsHolder = qHolder
+
+	local qLayout = Instance.new("UIListLayout")
+	qLayout.FillDirection = Enum.FillDirection.Vertical
+	qLayout.Padding = UDim.new(0, 10)
+	qLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	qLayout.Parent = qHolder
 
 	GachaAction.OnClientEvent:Connect(function(evtType: string, payload: any)
 		if type(payload) ~= "table" then return end

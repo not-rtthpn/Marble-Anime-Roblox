@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ArenaConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ArenaConfig"))
 local GachaConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GachaConfig"))
 local PlayerDataService = require(script.Parent:WaitForChild("PlayerDataService"))
+local AnalyticsTracker = require(script.Parent:WaitForChild("AnalyticsTracker"))
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local GachaAction = Remotes:WaitForChild("GachaAction") :: RemoteEvent
@@ -159,6 +160,7 @@ function GachaService.Init(onEquipCallback: ((Player, number) -> ())?)
 				})
 				return
 			end
+			AnalyticsTracker.LogStep(player, 5, "FirstGachaRoll")
 			PlayerDataService.SaveNow(player)
 			GachaAction:FireClient(player, "RollResult", {
 				count = count,
@@ -202,6 +204,17 @@ function GachaService.Init(onEquipCallback: ((Player, number) -> ())?)
 				player,
 				msg,
 				ok and Color3.fromRGB(255, 224, 96) or Color3.fromRGB(255, 130, 110)
+			)
+		elseif action == "ClaimQuest" then
+			if type(arg) ~= "string" or #arg > 32 then return end
+			local ok, msg = PlayerDataService.ClaimDailyQuest(player, arg)
+			if ok then
+				PlayerDataService.SaveNow(player)
+			end
+			GachaService.PushProfile(
+				player,
+				msg,
+				ok and Color3.fromRGB(130, 248, 168) or Color3.fromRGB(255, 130, 110)
 			)
 		elseif action == "RedeemCode" then
 			if type(arg) ~= "string" then return end

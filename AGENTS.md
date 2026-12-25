@@ -20,11 +20,13 @@
 5. **Studio ↔ Rojo Sync:** ไฟล์ใน `src/` mirror ตรงกับ Roblox Studio 1:1 — **ห้าม** เขียนทับทั้งไฟล์จากเวอร์ชันเก่าโดยไม่เช็ก Studio ก่อน เพราะ Place บน Cloud เก็บ `ServerStorage/Maps`, `ServerStorage/MapPrefabs`, และ `ServerStorage/MapPrefabs/SkillModels` ที่ไม่ได้อยู่ใน Git
 6. **Clean Engineering:** แก้ให้น้อยและตรงจุดที่สุด (YAGNI), ใช้ของเดิม/API มาตรฐาน, อย่าลดการตรวจสอบฝั่งเซิร์ฟเวอร์, และตั้ง `ChangeHistoryService:SetWaypoint` ทุกครั้งหลังแก้ใน Studio `Edit` mode
 
-## 3. โครงสร้างไฟล์ (26 Luau Scripts)
+## 3. โครงสร้างไฟล์ (32 Luau Scripts)
 แมปตาม `default.project.json`:
+- `ReplicatedFirst` (`src/first/`):
+  - `RemoveDefaultSplash.client.luau` — ลบหน้าโหลดเริ่มต้นของ Roblox
 - `ReplicatedStorage/Shared` (`src/shared/`):
   - `ArenaConfig.luau` — ค่าคงที่ฟิสิกส์/กริด/กติกา, `PangyaBar`, `MarbleStyles` (14 ลาย), `MarbleSkills`, `SFXAssets`, `InnerHoleSlots`, `ComputeEffectivePitchRad()`
-  - `GachaConfig.luau` — Rarity (`Common 55%`, `Rare 30%`, `Epic 12%`, `Legendary 3%`), ราคา (`150/700`), Pity (`10/30`), รางวัลเหรียญ, อัปเกรด `Lv.1–3`, โค้ดแจกเหรียญ (`WELCOME`, `MARBLE100`, `THUNDER`, `WAVE2`)
+  - `GachaConfig.luau` — Rarity (`Common 55%`, `Rare 30%`, `Epic 12%`, `Legendary 3%`), ราคา (`150/700`), Pity (`10/30`), รางวัลเหรียญ, อัปเกรด `Lv.1–3`, โค้ด (`WELCOME`, `MARBLE100`, `THUNDER`, `WAVE2`, `BETATESTER`), `DailyQuests` (3 ภารกิจ/วัน UTC)
   - `MapRegistry.luau` — รายชื่อแมพ (`ThaiTempleYard` + `TempleDog`, `PrimarySchoolyard` + `SchoolBall`, `ClassicTempleMVP` + `CornerPortals`) และ preset Lighting
   - `SkillModels.luau` — ตัวสร้าง/ปรับรายละเอียด 3D Stud skill models ทั้ง Wave 1 & Wave 2 (`Create`, `SetPivot`, `SetTransparency`, `Destroy`)
   - `StudHeart.luau` — โมเดลหัวใจ Classic Stud แบบไร้กรอบ (Sculta)
@@ -32,8 +34,10 @@
   - `StudFlickHands.luau` — โมเดลมือดีดลูกแก้วไทย Classic Stud (Sculta)
 - `ServerScriptService/Server` (`src/server/`):
   - `ArenaBootstrap.server.luau` — สร้าง `ReplicatedStorage/Remotes`, ปิด `CharacterAutoLoads`, init services, เริ่ม `RoundManager.Start`
-  - `PlayerDataService.luau` — ข้อมูลผู้เล่นฝั่งเซิร์ฟเวอร์ (`Coins`, `OwnedMarbles`, `EquippedStyle`, `MarbleLevels`, `Pity`, `Wins`, `Kills`, `RedeemedCodes`) ผ่าน `DataStoreService` key `"User_<userId>"` (fallback `"u_<userId>"`) + retry 3 รอบ + `BindToClose`
-  - `GachaService.luau` — ตู้สุ่ม `x1/x5`, Pity, คืนเหรียญซ้ำ `50%`, ตรวจสิทธิ์ `Equip`, อัปเกรด `Lv.1–3`, Redeem Code + `SaveNow`
+  - `PlayerDataService.luau` — ข้อมูลผู้เล่นฝั่งเซิร์ฟเวอร์ (`Coins`, `OwnedMarbles`, `EquippedStyle`, `PetMarbles`, `MarbleLevels`, `Pity`, `Wins`, `Kills`, `RedeemedCodes`, `DailyQuestDate`/`DailyProgress`/`DailyClaimed`) ผ่าน `DataStoreService` key `"User_<userId>"` (fallback `"u_<userId>"`) + retry 3 รอบ + `BindToClose`
+  - `AnalyticsTracker.luau` — wrapper `AnalyticsService:LogOnboardingFunnelStepEvent` 5 จุด (dedupe ต่อ session + `pcall`)
+  - `LeaderboardService.luau` — Top-8 Wins & Kills ผ่าน `OrderedDataStore` (`ThaiMarble_LB_Wins_v1`, `ThaiMarble_LB_Kills_v1`) รีเฟรชทุก 60s + fallback รายชื่อในเซิร์ฟเวอร์
+  - `GachaService.luau` — ตู้สุ่ม `x1/x5`, Pity, คืนเหรียญซ้ำ `50%`, ตรวจสิทธิ์ `Equip`, `TogglePet`, อัปเกรด `Lv.1–3`, `ClaimQuest`, Redeem Code + `SaveNow`
   - `RoundManager.luau` — State machine ของรอบ, โหวตแมพ, Lag phase, Turn, Pangya accuracy deviation, Hunter/Hearts, สกิล 14 ตัว, Parry/Feint, รางวัลเหรียญ, studio solo bots
   - `MarblePhysicsService.luau` — ฟิสิกส์ลูกแก้วฝั่งเซิร์ฟเวอร์ (`NetworkOwner = nil`), Y-clamp กันสะดุดรอยต่อ, `IsMarbleInHole()`, จัดการแรงดีด/โค้ง/เบรก/ดูด และฟิสิกส์สกิล Wave 2 (`ThunderChain`, `ShadowClone`, `SolarNova`, `ChronoFreeze`, `CrescentWave`, `RubberRicochet`, `AeroGyro`)
   - `ArenaGridManager.luau` — สลับ `Tile_Hole` ใน Inner 3×3 (`X, Z ∈ {-12, 0, 12}`), ย้าย Tile ที่พักไว้ `ServerStorage.ActiveMapParkedTiles`
@@ -48,9 +52,12 @@
   - `MatchHUDController.luau` — HUD ระหว่างแมตช์ (Style A): `TopTurnBar`, `LeftPlayerRoster`, `CurvedPowerArc`, `PangyaBarHolder` (`388×78`), `FlickGradePopup`, `HunterBanner`
   - `PracticeTableClient.client.luau` — โต๊ะซ้อมดีดลูกแก้วบนศาลา Lobby (ฝั่ง Client)
   - `UIKit.luau` — Style A Classic Stud Toy design system (`MakeToyButton`, `StyleToyPanel`, `AddStudPattern`, `AddGloss`, `PopIn`, และ Native vector icons ไร้ emoji)
-  - `GachaUIController.luau` — ป้ายเหรียญ, ปุ่มสุ่ม/คลัง, รูเล็ตสุ่มลูกแก้ว, หน้าต่างคลัง+อัปเกรด+แลกโค้ด, toast (Style A)
+  - `GachaUIController.luau` — ป้ายเหรียญ, ปุ่มสุ่ม/คลัง/ภารกิจ, รูเล็ตสุ่มลูกแก้ว, หน้าต่างคลัง+อัปเกรด+แลกโค้ด, แท็บ Daily Quests 3 ภารกิจ, toast (Style A)
   - `MarbleVFXController.luau` — VFX สกิล Wave 1 & Wave 2 + `PlayPortal`, `PlayParryReady`, `PlayParryResult`, `PlayFeint` + cleanup
   - `FightIntroController.luau` — Cutscene เรียงแถวก่อนเริ่มรอบ
+  - `TitleLoadingScreen.client.luau` — หน้าโหลด + Press Anywhere to Start (`ResponsiveScale`)
+  - `PetMarbleFollower.client.luau` — ลูกแก้ว Pet ลอยตาม Avatar ใน Lobby สูงสุด 3 ลูก (เคารพ `LowSpecGraphics`)
+  - `LightingController.client.luau` — สลับแสง Lobby Golden Hour ↔ Arena Daylight + ปุ่ม `กราฟิก` (Style A)
 - `assets/` — ต้นแบบ 3D จาก Sculta (`.sculta`, `.glb`, `.obj`, preview `.png`, `.svg`) รวมถึง `assets/skills/` (Wave 1 + Wave 2)
 
 ## 4. RemoteEvents (`ReplicatedStorage/Remotes`)

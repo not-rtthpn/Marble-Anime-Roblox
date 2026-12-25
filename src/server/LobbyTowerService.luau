@@ -73,6 +73,11 @@ local _boardPhaseLbl: TextLabel? = nil
 local _boardSubLbl: TextLabel? = nil
 local _boardAliveLbl: TextLabel? = nil
 local _boardWinsLbl: TextLabel? = nil
+local _lbWinsLbl: TextLabel? = nil
+local _lbKillsLbl: TextLabel? = nil
+local _lbStatusLbl: TextLabel? = nil
+local _cachedLbWins: { any } = {}
+local _cachedLbKills: { any } = {}
 
 -- Bright Clean Plaza & Classic Stud Palette
 local PLAZA_TILE_A = Color3.fromRGB(238, 244, 252)
@@ -873,6 +878,131 @@ function LobbyTowerService.BuildTower(): Model
 	}, "\n")
 	rBody.Parent = rulesGui
 
+	-- 5B. Global Leaderboard Board (Top 8 Wins / Top 8 Kills) — Clear space between Spawn (+30) & 2v2 (+48,+4)
+	local lbModel = Instance.new("Model")
+	lbModel.Name = "GlobalLeaderboardBoard"
+	lbModel.Parent = boardsFolder
+	local lbCF = CFrame.lookAt(
+		Vector3.new(PLAZA_X + 66.0, PLAZA_Y + 4.1, PLAZA_Z + 32.0),
+		Vector3.new(PLAZA_X, PLAZA_Y + 4.1, PLAZA_Z + 30.0)
+	)
+	makePart(lbModel, "PostL", Vector3.new(0.95, 7.6, 0.95), lbCF * CFrame.new(-6.15, -0.35, 0.2), PEARL_WHITE, true)
+	makePart(lbModel, "PostR", Vector3.new(0.95, 7.6, 0.95), lbCF * CFrame.new(6.15, -0.35, 0.2), PEARL_WHITE, true)
+	makePart(lbModel, "Frame", Vector3.new(12.6, 6.6, 0.50), lbCF * CFrame.new(0, 0.85, 0.15), PEARL_WHITE, true)
+	makePart(lbModel, "TopCap", Vector3.new(13.4, 0.55, 0.85), lbCF * CFrame.new(0, 4.30, 0.15), THAI_GOLD, false)
+	makePart(lbModel, "BaseTrim", Vector3.new(13.0, 0.45, 0.78), lbCF * CFrame.new(0, -2.55, 0.15), THAI_GOLD, false)
+
+	local lbScreen = Instance.new("Part")
+	lbScreen.Name = "BoardScreen"
+	lbScreen.Size = Vector3.new(11.3, 5.8, 0.12)
+	lbScreen.CFrame = lbCF * CFrame.new(0, 0.85, -0.11)
+	lbScreen.Color = Color3.fromRGB(22, 26, 36)
+	lbScreen.Material = Enum.Material.SmoothPlastic
+	lbScreen.Anchored = true
+	lbScreen.CanCollide = false
+	lbScreen.CanQuery = false
+	lbScreen.CastShadow = false
+	lbScreen.Parent = lbModel
+
+	local lbGui = Instance.new("SurfaceGui")
+	lbGui.Name = "GlobalLeaderboardSurface"
+	lbGui.Face = Enum.NormalId.Front
+	lbGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	lbGui.PixelsPerStud = 48
+	lbGui.LightInfluence = 0.08
+	lbGui.Parent = lbScreen
+
+	local lbHeaderBar = Instance.new("Frame")
+	lbHeaderBar.Size = UDim2.new(1, 0, 0, 48)
+	lbHeaderBar.BackgroundColor3 = Color3.fromRGB(196, 48, 42)
+	lbHeaderBar.BorderSizePixel = 0
+	lbHeaderBar.Parent = lbGui
+
+	local lbHeaderTitle = Instance.new("TextLabel")
+	lbHeaderTitle.Position = UDim2.fromOffset(16, 0)
+	lbHeaderTitle.Size = UDim2.new(0.68, -16, 1, 0)
+	lbHeaderTitle.BackgroundTransparency = 1
+	lbHeaderTitle.Font = Enum.Font.GothamBlack
+	lbHeaderTitle.TextSize = 24
+	lbHeaderTitle.TextXAlignment = Enum.TextXAlignment.Left
+	lbHeaderTitle.TextColor3 = Color3.fromRGB(255, 232, 112)
+	lbHeaderTitle.TextStrokeColor3 = Color3.fromRGB(18, 22, 30)
+	lbHeaderTitle.TextStrokeTransparency = 0.25
+	lbHeaderTitle.Text = "อันดับเซิร์ฟเวอร์โลก • TOP 8"
+	lbHeaderTitle.Parent = lbHeaderBar
+
+	_lbStatusLbl = Instance.new("TextLabel")
+	_lbStatusLbl.Position = UDim2.new(0.68, 0, 0, 0)
+	_lbStatusLbl.Size = UDim2.new(0.32, -14, 1, 0)
+	_lbStatusLbl.BackgroundTransparency = 1
+	_lbStatusLbl.Font = Enum.Font.GothamBold
+	_lbStatusLbl.TextSize = 14
+	_lbStatusLbl.TextXAlignment = Enum.TextXAlignment.Right
+	_lbStatusLbl.TextColor3 = Color3.fromRGB(255, 245, 215)
+	_lbStatusLbl.Text = "อัปเดตทุก 60s"
+	_lbStatusLbl.Parent = lbHeaderBar
+
+	local lbDivider = Instance.new("Frame")
+	lbDivider.Position = UDim2.new(0.5, -1, 0, 58)
+	lbDivider.Size = UDim2.new(0, 2, 1, -70)
+	lbDivider.BackgroundColor3 = Color3.fromRGB(64, 74, 96)
+	lbDivider.BorderSizePixel = 0
+	lbDivider.Parent = lbGui
+
+	local winTitle = Instance.new("TextLabel")
+	winTitle.Position = UDim2.fromOffset(16, 56)
+	winTitle.Size = UDim2.new(0.5, -24, 0, 28)
+	winTitle.BackgroundTransparency = 1
+	winTitle.Font = Enum.Font.GothamBlack
+	winTitle.TextSize = 19
+	winTitle.TextXAlignment = Enum.TextXAlignment.Left
+	winTitle.TextColor3 = Color3.fromRGB(255, 214, 72)
+	winTitle.Text = "ชนะสูงสุด (WINS)"
+	winTitle.Parent = lbGui
+
+	_lbWinsLbl = Instance.new("TextLabel")
+	_lbWinsLbl.Position = UDim2.fromOffset(16, 88)
+	_lbWinsLbl.Size = UDim2.new(0.5, -26, 1, -98)
+	_lbWinsLbl.BackgroundTransparency = 1
+	_lbWinsLbl.Font = Enum.Font.GothamBold
+	_lbWinsLbl.TextSize = 16
+	_lbWinsLbl.LineHeight = 1.24
+	_lbWinsLbl.TextXAlignment = Enum.TextXAlignment.Left
+	_lbWinsLbl.TextYAlignment = Enum.TextYAlignment.Top
+	_lbWinsLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	_lbWinsLbl.TextColor3 = Color3.fromRGB(248, 240, 206)
+	_lbWinsLbl.Text = "กำลังโหลดอันดับ..."
+	_lbWinsLbl.Parent = lbGui
+
+	local killTitle = Instance.new("TextLabel")
+	killTitle.Position = UDim2.new(0.5, 14, 0, 56)
+	killTitle.Size = UDim2.new(0.5, -26, 0, 28)
+	killTitle.BackgroundTransparency = 1
+	killTitle.Font = Enum.Font.GothamBlack
+	killTitle.TextSize = 19
+	killTitle.TextXAlignment = Enum.TextXAlignment.Left
+	killTitle.TextColor3 = Color3.fromRGB(96, 224, 255)
+	killTitle.Text = "ยิงแตกสูงสุด (KILLS)"
+	killTitle.Parent = lbGui
+
+	_lbKillsLbl = Instance.new("TextLabel")
+	_lbKillsLbl.Position = UDim2.new(0.5, 14, 0, 88)
+	_lbKillsLbl.Size = UDim2.new(0.5, -26, 1, -98)
+	_lbKillsLbl.BackgroundTransparency = 1
+	_lbKillsLbl.Font = Enum.Font.GothamBold
+	_lbKillsLbl.TextSize = 16
+	_lbKillsLbl.LineHeight = 1.24
+	_lbKillsLbl.TextXAlignment = Enum.TextXAlignment.Left
+	_lbKillsLbl.TextYAlignment = Enum.TextYAlignment.Top
+	_lbKillsLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	_lbKillsLbl.TextColor3 = Color3.fromRGB(214, 242, 255)
+	_lbKillsLbl.Text = "กำลังโหลดอันดับ..."
+	_lbKillsLbl.Parent = lbGui
+
+	if #_cachedLbWins > 0 or #_cachedLbKills > 0 then
+		LobbyTowerService.UpdateGlobalLeaderboard(_cachedLbWins, _cachedLbKills)
+	end
+
 	-- 6. East Wing Celestial Shrine: Hero Gacha Machine inside the East Thai Pavilion (X = +44, Z = +6, facing West!)
 	local gachaModel = Instance.new("Model")
 	gachaModel.Name = "GachaMachine"
@@ -1389,6 +1519,36 @@ end
 
 function LobbyTowerService.SetQueueMatchReadyCallback(cb: (any, { Player }, { [string]: number }?) -> ())
 	_onQueueMatchReady = cb
+end
+
+local function formatLbRows(rows: { any }, unit: string): string
+	if type(rows) ~= "table" or #rows == 0 then
+		return "ยังไม่มีสถิติ — มาเป็นอันดับ 1 เลย!"
+	end
+	local lines: { string } = {}
+	for i, r in ipairs(rows) do
+		if i > 8 then break end
+		local name = tostring(r.name or "Player")
+		if #name > 14 then
+			name = string.sub(name, 1, 13) .. "."
+		end
+		table.insert(lines, string.format("#%d  %s — %d %s", i, name, math.floor(tonumber(r.value) or 0), unit))
+	end
+	return table.concat(lines, "\n")
+end
+
+function LobbyTowerService.UpdateGlobalLeaderboard(winsRows: { any }, killsRows: { any })
+	_cachedLbWins = winsRows or {}
+	_cachedLbKills = killsRows or {}
+	if _lbWinsLbl then
+		_lbWinsLbl.Text = formatLbRows(_cachedLbWins, "ชนะ")
+	end
+	if _lbKillsLbl then
+		_lbKillsLbl.Text = formatLbRows(_cachedLbKills, "แตก")
+	end
+	if _lbStatusLbl then
+		_lbStatusLbl.Text = "อัปเดตสด • 60s"
+	end
 end
 
 function LobbyTowerService.UpdateBoard(snapshot: any)
